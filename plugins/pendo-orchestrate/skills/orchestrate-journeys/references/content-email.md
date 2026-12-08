@@ -3,7 +3,8 @@
 **Validation:** `updateOrchestrateEmailContent` tool description, parameter schema, and error messages.
 **This file:** workflow, copy craft, and worked example — not the full validation contract.
 
-Use when the user asks to **write, draft, add, or update** email content. Run
+Use when the user asks to **write, draft, add, or update** email content. Subject line and sender settings
+are a different tool: `setOrchestrateEmailDetails` (Pendo-delivered HTML editor emails only). Run
 `references/identify-journey.md` first when editing an existing journey.
 
 ---
@@ -76,7 +77,7 @@ Read the tool error and parameter schema on failure.
 stripped on save. Do not rely on `<!--[if mso]>` blocks or VML round buttons; use simple table layouts instead.
 Rounded button corners may not render in Outlook desktop — that is expected.
 
-**Do not include:** polls, guide building blocks, or interactive widgets.
+**Do not include:** polls, guide building blocks, or interactive widgets. For a guide step, see `references/content-guide.md`.
 
 ---
 
