@@ -35,10 +35,10 @@ as **two or more** — list apps under that subscription and ask which `applicat
 - **Journey** — path `.../s/{subscriptionId}/journeys/{journeyId}` (optional query such as `?view=map`). When
   `subscriptionId` is present, use it as `subId`. Call `getOrchestrateJourney` with `journeyId`. Resolve `appId`
   from the response or from the user if you still need it for other calls.
-- **Email step (when present)** — query `messageId={campaignId}` on the map URL, or path
-  `.../journeys/{journeyId}/messages/{campaignId}`. That value is the step **`messageId`** / **`emailId`** for
-  `references/content-email.md`; keep it — do not re-derive through `getOrchestrateJourneySteps` unless it does
-  not match any Email step.
+- **Email or guide step (when present)** — query `messageId={campaignId}` on the map URL, or path
+  `.../journeys/{journeyId}/messages/{campaignId}`. That value is the step **`messageId`** (`emailId` for
+  `references/content-email.md`, `guideId` for `references/content-guide.md`); keep it — do not re-derive through
+  `getOrchestrateJourneySteps` unless it does not match any Email or Guide step.
 
 **If the user gave a journey id (no URL)** — call `getOrchestrateJourney`. Confirm `name` and `appId` match what
 they meant.

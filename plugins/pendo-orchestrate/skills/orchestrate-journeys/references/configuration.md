@@ -1,6 +1,6 @@
 # Configure journey settings
 
-Use when the user wants audience, conditional split criteria, schedule, goal, rename, or description changes on an existing journey
+Use when the user wants audience, conditional split criteria, schedule, goal, rename, description, or email or guide step wait and trigger changes on an existing journey
 (`references/identify-journey.md` first).
 
 Only run steps the user asked for (or explicitly confirms now). Follow each set tool's workflow in its MCP
@@ -58,10 +58,12 @@ In practice:
    the target is unclear, STOP and ask which split.
 3. **Set saved-segment criteria:** resolve `segmentId` with **`segmentList`** (steps 2–3 under **Audience**
    above), then **`setOrchestrateJourneyConditionNodeRule`** with `journeyId`, `stepId`, and `segmentId`.
-4. **Clear criteria:** **`setOrchestrateJourneyConditionNodeRule`** with `clearCriteria: true` only — do not
-   pass `segmentId` or call `segmentList`.
+4. **Set custom criteria (no saved segment):** **`setOrchestrateJourneyConditionNodeRule`** with `journeyId`,
+   `stepId`, and `definition`: same rule format as `buildPendoSegment`; the entities it uses must already exist.
+5. **Clear criteria:** **`setOrchestrateJourneyConditionNodeRule`** with `clearCriteria: true` only — do not
+   pass `segmentId`, `definition` or call `segmentList`.
 
-Custom or compound split rules (not one saved segment) remain **Orchestrate UI only**.
+Pass exactly one of `segmentId`, `definition` or `clearCriteria`.
 
 ---
 
@@ -76,6 +78,20 @@ enforced by MCP).
 
 Search for the goal (page, feature, or track event) with `listCountables` or `searchEntities` per the tool's
 `WithWorkflow`, disambiguate if multiple matches, then set — do not guess `itemId`.
+
+---
+
+## Step wait and early-exit trigger (email or guide step)
+
+- **`setOrchestrateJourneyMessageDuration`** — `durationInDays` on an email or guide step: how long the step waits
+  (email) or stays eligible (guide) before the journey continues. `stepId` (graph node id) from
+  `getOrchestrateJourneySteps`.
+- **`setOrchestrateJourneyMessageTrigger`** — makes the step continue early when an event happens, in addition to
+  its duration. Takes `stepId` and one rule `definition`, same shape `buildPendoSegment` accepts; entities must already exist. Replacing a
+  trigger is supported, **removing one is not**, and `getOrchestrateJourneySteps` does not return triggers.
+
+Both work on **draft, review or paused** journeys (not active, completed or disabled). Follow each tool's
+`WithWorkflow`. Not for the journey start date (`setOrchestrateJourneySchedule`).
 
 ---
 

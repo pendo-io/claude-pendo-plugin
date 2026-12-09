@@ -1,6 +1,6 @@
 ---
 name: orchestrate-journeys
-description: Create, configure, and edit Orchestrate email journeys via MCP — audience, schedule, goal, multi-step sequences, and email content. Use for welcome or onboarding sequences, re-engagement or win-back, create or update a journey, or prepare to go live. For opens, clicks, journey metrics, reach, outcomes or a journey health check, use the orchestrate-insights skill — not this skill's reference workflow.
+description: Create, configure, and edit Orchestrate journeys via MCP — audience, schedule, goal, multi-step sequences of email or guide steps, email and guide step content (add, copy, write). Use for welcome or onboarding sequences, re-engagement or win-back, create or update a journey, add a guide to a journey, or prepare to go live. A guide on a journey starts with this skill (placement and saving); write its HTML with the pendo-guide-creator rules. For opens, clicks, journey metrics, reach, outcomes or a journey health check, use the orchestrate-insights skill — not this skill's reference workflow.
 ---
 # Orchestrate Journeys
 
@@ -14,6 +14,11 @@ two rounds.
 
 **Critical rule — identify before mutate:** For any **existing** journey, run
 `references/identify-journey.md` before set/write calls. Never guess `journeyId`, `subId`, or `appId`.
+
+**Critical rule — guide on a journey:** On an existing journey, add it with `addOrchestrateJourneyGuideNode` or copy it
+with `cloneOrchestrateJourneyGuide` (at create, guide steps go in `templateJson`). Never use `createGuideFromHtml` or another standalone guide tool: a standalone guide
+cannot be attached to a journey. If `pendo-guide-creator` also applies, use it only for the HTML rules and skip its
+file output and send steps. Details: `references/content-guide.md`.
 
 ---
 
@@ -41,8 +46,10 @@ two rounds.
 Only report what MCP tools returned in this conversation. Read each tool's description, `WithWorkflow`, and
 `NotFor` before you call it — that is the source of truth for what is readable and writable, not this skill.
 
-Never say the journey is "ready", "complete", or that emails "have no content". Get tools do not expose email
-message content or conditional-split rules; missing fields in a response are not proof something is unset.
+Never say the journey is "ready", "complete", or that a guide "has no content". Get tools do not expose guide HTML
+or conditional-split rules. `getOrchestrateEmail` returns the HTML of a Pendo HTML email (`htmlBody`, may be cut), not
+the content of an integrated or guide-based email; say an email has no content only when it returns
+`unreadableReason` `no_html_content`. Missing fields in a response are not proof something is unset.
 
 If a write returns `field_not_editable` or `permission_denied`, explain and stop.
 
@@ -71,6 +78,7 @@ Do not duplicate MCP parameter rules in reference files.
 | **Yes branch** / **No branch**  | `edgeType` `"Yes"` / `"No"` from the split                                                   |
 | **built-in template id**        | `mcpSingleEmailJourneyTemplate` → `createOrchestrateJourneyFromTemplate`                     |
 | **email step id**               | `messageId` from `getOrchestrateJourneySteps` → `emailId` on `updateOrchestrateEmailContent` |
+| **guide step id**               | `messageId` where `messageType` is `Guide`, from `getOrchestrateJourneySteps` → `guideId` on `updateOrchestrateGuideContent` |
 
 ---
 
@@ -89,9 +97,13 @@ request are normal — chain references in order (e.g. configure → content →
 | User intent | Read |
 | ----------- | ---- |
 | **Create** a new journey | `references/intake.md` |
-| **Configure / edit** settings (audience, conditional split criteria, schedule, goal, rename, description) | `references/configuration.md` |
-| **Change journey structure** on an existing journey (steps, waits, splits) | Scan your MCP tools for one whose **description** says it can **add, remove, or change journey steps, wait durations, or conditional splits** on an **existing** journey (not create, not email HTML). Read `WithWorkflow` and `NotFor` on each candidate. If none match: **Capability boundary** above |
-| **Write or update email content** | `references/content-email.md` |
+| **Configure / edit** settings (audience, conditional split criteria, schedule, goal, rename, description, step wait and early-exit trigger) | `references/configuration.md` |
+| **Add or copy a step** on an existing journey (email, guide, conditional split) | `addOrchestrateJourneyEmailNode` / `cloneOrchestrateJourneyEmail` for email, `addOrchestrateJourneyGuideNode` / `cloneOrchestrateJourneyGuide` for guides, `addOrchestrateJourneyConditionNode` for a conditional split, `addOrchestrateJourneyIntegratedEmailNode` for a HubSpot, Marketo or Eloqua email. Read the tool's `WithWorkflow` and `NotFor` first (draft or review journeys only, 20 message steps at most) |
+| **Remove a step** (email, guide or conditional split) from an existing journey | `removeOrchestrateJourneyNode` with `nodeId` set to the step's `stepId`. Read its `WithWorkflow` first (draft or review journeys only; Start and Exit cannot be removed). The email or guide behind a removed step is deleted too, and a conditional split can only be removed when both branches lead to Exit |
+| **Copy a whole journey** into a new draft journey | `cloneOrchestrateJourney` with `sourceJourneyId` (find it with `listOrchestrateJourneys`). Read its `WithWorkflow` and `NotFor` first |
+| **Change journey structure** on an existing journey (steps, waits, splits) | Scan your MCP tools for one whose **description** says it can **add, remove, or change journey steps, wait durations, or conditional splits** on an **existing** journey (not create, not email or guide content). Read `WithWorkflow` and `NotFor` on each candidate. If none match: **Capability boundary** above |
+| **Write or update email content** (HTML body; subject and sender use `setOrchestrateEmailDetails`) | `references/content-email.md` |
+| **Write or update guide content** | `references/content-guide.md` |
 | **Go live / activate / what's left before sending** | `references/handoff.md` |
 | **Journey performance** (opens, clicks, metrics, who didn't get it, did it work, is it healthy) | Use the `orchestrate-insights` skill (read-only). Resolve `journeyId` via `references/identify-journey.md` if needed. Do not run intake or configuration for reporting-only questions. |
 | Agent anti-patterns, failures, wrong ids | `references/troubleshooting.md` |
