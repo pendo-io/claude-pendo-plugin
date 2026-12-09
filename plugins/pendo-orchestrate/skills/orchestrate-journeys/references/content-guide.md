@@ -8,6 +8,10 @@ Use when the user asks to **add, copy, write, or update** a guide step on a jour
 `references/identify-journey.md` first when editing an existing journey. For email steps, see
 `references/content-email.md`.
 
+On an existing journey, a guide is created **only** with `addOrchestrateJourneyGuideNode` or `cloneOrchestrateJourneyGuide`.
+Never use `createGuideFromHtml` or another standalone guide tool: `addOrchestrateJourneyGuideNode` never attaches an
+existing guide, so a standalone guide would stay outside the journey.
+
 Journey must be in **draft or review** to add, copy or write a guide step. Other statuses are rejected: read the
 tool error and tell the user (saving HTML returns `field_not_editable`). A journey can hold at most **20 message steps** (emails and guides).
 

@@ -1,6 +1,6 @@
 ---
 name: orchestrate-journeys
-description: Create, configure, and edit Orchestrate journeys via MCP — audience, schedule, goal, multi-step sequences of email or guide steps, email and guide step content (add, copy, write). Use for welcome or onboarding sequences, re-engagement or win-back, create or update a journey, add a guide to a journey, or prepare to go live. A guide on a journey belongs to this skill, not pendo-guide-creator. For opens, clicks, journey metrics, reach, outcomes or a journey health check, use the orchestrate-insights skill — not this skill's reference workflow.
+description: Create, configure, and edit Orchestrate journeys via MCP — audience, schedule, goal, multi-step sequences of email or guide steps, email and guide step content (add, copy, write). Use for welcome or onboarding sequences, re-engagement or win-back, create or update a journey, add a guide to a journey, or prepare to go live. A guide on a journey starts with this skill (placement and saving); write its HTML with the pendo-guide-creator rules. For opens, clicks, journey metrics, reach, outcomes or a journey health check, use the orchestrate-insights skill — not this skill's reference workflow.
 ---
 # Orchestrate Journeys
 
@@ -14,6 +14,11 @@ two rounds.
 
 **Critical rule — identify before mutate:** For any **existing** journey, run
 `references/identify-journey.md` before set/write calls. Never guess `journeyId`, `subId`, or `appId`.
+
+**Critical rule — guide on a journey:** On an existing journey, add it with `addOrchestrateJourneyGuideNode` or copy it
+with `cloneOrchestrateJourneyGuide` (at create, guide steps go in `templateJson`). Never use `createGuideFromHtml` or another standalone guide tool: a standalone guide
+cannot be attached to a journey. If `pendo-guide-creator` also applies, use it only for the HTML rules and skip its
+file output and send steps. Details: `references/content-guide.md`.
 
 ---
 
