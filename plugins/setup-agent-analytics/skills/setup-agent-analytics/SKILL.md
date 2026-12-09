@@ -12,7 +12,7 @@ description: >-
 allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
-<!-- Generated from pendo-io/pendo-sdk skills/setup/setup-agent-analytics at b8b5b05. Edit it there; this copy is replaced at the next mirror. -->
+<!-- Generated from pendo-io/pendo-sdk skills/setup/setup-agent-analytics at v0.24.0. Edit it there; this copy is replaced at the next mirror. -->
 
 You are setting up Pendo agent analytics for this codebase. There are **four instrumentation paths** and your first job is to route to the right one. Only after the path is chosen do you scan for agents and wire up tracking.
 
@@ -94,6 +94,22 @@ api.openai.com | api.anthropic.com | generativelanguage.googleapis.com
 
 **Exclude dependency and lock files from results** — they declare libraries, not usage. Filter out matches in: `pyproject.toml`, `poetry.lock`, `requirements.txt`, `Pipfile`, `Pipfile.lock`, `setup.py`, `setup.cfg`, `package.json`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `Gemfile`, `Gemfile.lock`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, and any `__pycache__` / `node_modules` / `dist` / `build` directories. A library listed in `pyproject.toml` but never imported in code is not an agent.
 
+### Anthropic Managed Agents sessions (`client.beta.sessions`)
+
+A chat built on Managed Agents never calls `messages.create`; it sends the user's message to a hosted session and reads the session's event stream. Detect it by these call sites (TS and Python spell them alike):
+
+```
+beta.sessions.create | sessions.events.send | sessions.events.stream | sessions.events.list
+```
+
+For each one, record the file and function. Then classify every session:
+
+- **Chat session** — a user's message reaches `events.send` (or `sessions.create(initial_events=...)`) from a request handler, and something streams the reply back to that user.
+- **Handoff** — the handler that receives the user's message only enqueues a job (a queue, a task runner, a pub/sub message), and a worker sends and/or streams. The identity site is the **worker**, around its `send`/`stream` call, with identity read from the job payload. If the web process sends and a worker streams, the worker is still the site that matters: only a process that streams (or sends) with identity records the turn.
+- **Background session** — no user's message started it: a cron or scheduled job, a batch, a summary or helper session a request kicks off for its own purposes (fire-and-forget, nested inside a chat request). These must not be recorded as the user's chat: leave cron/batch code untouched (no identity there means nothing is recorded), and wrap a background session started *inside* a request in `untracked()` (TS) / `with pendo_sdk.untracked():` (Python).
+
+Report the chat sessions, each one's identity site (handler or worker), and the background sessions you will wrap.
+
 ### Trace to the orchestrator
 
 For each LLM call site, follow the import chain to the **orchestration layer** — the service or component that manages the conversation. Signals:
@@ -150,12 +166,12 @@ Before writing code, grep the codebase (excluding `__pycache__`, `node_modules`,
 
 ```
 # Path A (Python SDK)
-pendo_sdk | pendo-server-sdk | @trace_llm | @trace_tool | pendo_sdk\.(init|set_context|set_identity|langchain_turn|close_turn|record_reaction|get_tracer|flush|shutdown)
+pendo_sdk | pendo-server-sdk | @trace_llm | @trace_tool | pendo_sdk\.(init|set_context|set_identity|langchain_turn|close_turn|record_reaction|get_tracer|flush|shutdown|instrument_anthropic|untracked|exclude_session)
 
 # Path B (TypeScript SDK) — check for the import first; bare API names like
 # init( match every Node codebase, so only inspect call sites when the
 # package is actually imported
-pendo-server-sdk | pendoSdk\s*\.\s*(init|setIdentity|setContext|withContext|withLangchainTurn|langchainTurn|recordReaction|closeTurn|getTracer|flush|shutdown)\s*\( | traceLlm | traceTool
+pendo-server-sdk | pendoSdk\s*\.\s*(init|setIdentity|setContext|withContext|withLangchainTurn|langchainTurn|recordReaction|closeTurn|getTracer|flush|shutdown|instrumentAnthropic|untracked|excludeSession)\s*\( | traceLlm | traceTool | instrumentAnthropic | untracked | excludeSession
 
 # Path C / D (Conversations API)
 trackAgent | trackAgentEvent | window\.pendo\.trackAgent | /data/agentic | x-pendo-integration-key
@@ -182,7 +198,7 @@ All four paths send the same event model to Pendo. Before you start, understand 
 - **`messageId`** — unique per message. Use existing IDs if the app has them, else `uuid`/`crypto.randomUUID()`. For `user_reaction`, use the **original message's ID**, not a new one.
 - **`visitorId`** / **`accountId`** — required for server-side paths (B, D); pulled from auth/session context. Must match what Pendo uses elsewhere.
 
-**Content length:** Do **not** add your own truncation. Paths C/D: send the complete message/response text — the `/data/agentic` ingest endpoint accepts full content. Paths A/B: the SDKs already truncate trace/turn content client-side (2048 chars) by design; don't pre-truncate on top of that.
+**Content length:** Do **not** add your own truncation. Paths C/D: send the complete message/response text — the `/data/agentic` ingest endpoint accepts full content. Paths A/B: the SDKs already cap content client-side by design (message text, which is a prompt or a reply, at 32,768 characters; trace strings such as a tool's input and output at 2,048); don't pre-truncate on top of that.
 
 **Optional metadata** — only include when the value is real. Never hardcode. Detection rules:
 
@@ -195,11 +211,20 @@ All four paths send the same event model to Pendo. Before you start, understand 
 
 Every optional field: **wire to real value or omit** — never hardcode a placeholder.
 
+**Message content (paths A/B):** whether message text is collected is the agent's "Collect message content" setting in Pendo. The SDK fetches it in the background and withholds text itself when it is off, so there is nothing to wire by default. A user who must guarantee that no text leaves the process (before the first fetch, on a failed fetch, or after someone turns the setting back on) can turn on the local off switch: `withhold_message_content=True` in Python or `withholdMessageContent: true` in TypeScript, on `init()` or on a `PendoSpanExporter` the host installs itself, or `PENDO_WITHHOLD_MESSAGE_CONTENT=true`. It withholds from the first event, the SDK then never fetches the setting, and it can never turn collection on; add it only when asked. A user who wants to drop specific events can add the SDK's pre-send hook (`before_send` in Python, `beforeSend` in TypeScript, on `init()` or on a `PendoSpanExporter` the host installs itself); don't add it by default. It fails closed (a throwing or slow hook drops the event).
+
 ---
 
 ## Path A: Python SDK (`pendo-server-sdk`)
 
-**Install:** `pip install pendo-server-sdk` (mention this to the user; don't run pip yourself unless they ask). In the project's dependency file, pin the newest release (`pendo-server-sdk==<version>`; `pip index versions pendo-server-sdk` shows it). This skill names no SDK version on purpose: its text holds for every release until the wiring itself changes.
+**Install:** `pip install --extra-index-url https://pendo.jfrog.io/artifactory/api/pypi/pendo-server-sdk/simple pendo-server-sdk` (mention this to the user; don't run pip yourself unless they ask). New releases are published to Pendo's Python repository on JFrog, not to PyPI, which keeps only earlier ones. The repository holds this one package, so it is an extra index beside PyPI, never a replacement for it, and the entry stays. In the project's dependency file, pin the newest release (`pendo-server-sdk==<version>`; `pip index versions pendo-server-sdk` with the same `--extra-index-url` shows it) and put the index line with the pin, so the pin resolves in the project's own builds and not only on this machine:
+
+```
+--extra-index-url https://pendo.jfrog.io/artifactory/api/pypi/pendo-server-sdk/simple
+pendo-server-sdk==<version>
+```
+
+That is `requirements.txt`. A project managed by Poetry, uv or another tool gets the same repository as an additional package source in that tool's own form, scoped to this one package where the tool allows. This skill names no SDK version on purpose: its text holds for every release until the wiring itself changes.
 
 ### A.1 — Initialize once at startup
 
@@ -229,6 +254,7 @@ if os.environ.get("PENDO_API_KEY"):
 | LangChain/LangGraph via `set_context()` / `langchain_turn()` | ✅ auto | ✅ auto |
 | Direct Gemini (patched) + `set_identity()` per request | ✅ auto | ✅ auto (turn accumulator) |
 | Direct Anthropic / OpenAI (patched) alone | ✅ auto — GENERATION spans only | ❌ **none** — wrap the entry point with `@trace_llm` (A.3) |
+| Anthropic Managed Agents (`client.beta.sessions`) + `with set_context(...)` around send/stream | ✅ auto | ✅ auto — the sessions adapter builds the turns (A.7); **no `@trace_llm`** |
 | Raw OTel spans (no patcher) | manual | manual (A.6) |
 
 The Anthropic/OpenAI patchers only create GENERATION spans; they never populate the turn accumulator, so with them alone the Conversations tab stays empty — no error, no warning. Always pair them with `@trace_llm` on the outermost LLM-calling function.
@@ -324,9 +350,32 @@ Prefer `@trace_llm` over this — it produces exactly this structure.
 
 ---
 
+### A.7 — Anthropic Managed Agents sessions
+
+Needs the newest stable `pendo-server-sdk` (the install step above already gets it) and `anthropic` >= 0.92.0. `init()` patches the sessions client; each user message becomes one turn (prompt, model calls with tokens, built-in/MCP/custom tool calls, reply) built from the session's event log. Do **not** put `@trace_llm` around session code — the adapter already emits the turn, and a decorator would add a second one.
+
+Put `with pendo_sdk.set_context(...)` around the `events.stream` read and the `events.send`, at the identity site from Phase 1 (the handler, or the worker for a handoff, with identity from the job payload):
+
+```python
+with pendo_sdk.set_context(visitor_id=user.id, account_id=user.org_id,
+                           conversation_id=session.id, agent_id="support-chat"):
+    with client.beta.sessions.events.stream(session.id) as stream:
+        client.beta.sessions.events.send(session.id, events=[{"type": "user.message", "content": content}])
+        for event in stream:
+            ...  # existing rendering code, unchanged
+```
+
+Open the stream before the send: a stream replays nothing, so one opened after the `user.message` echo never sees the message and no turn opens. If the app sends first, reorder it this way.
+
+- A bare `pendo_sdk.set_identity()` records **nothing** for sessions (it outlives the request on a reused thread). Use `set_context`.
+- Wrap each background session started inside a request in `with pendo_sdk.untracked():`. Leave cron/batch session code untouched.
+- One agent per session: pass the session's `agent_id` in `set_context` when the app runs several assistants.
+- Reactions: `pendo_sdk.message_id_for_session_turn(session_id, user_message_id)` is the reply's `message_id` for `record_reaction()`.
+- A client constructed somewhere `init()` cannot patch (a vendored copy): `client = pendo_sdk.instrument_anthropic(Anthropic())`.
+
 ## Path B: TypeScript SDK (`pendo-server-sdk`)
 
-**Install:** `npm install pendo-server-sdk` (tell the user; don't run it yourself unless asked). When you add it to `package.json` by hand, use the newest release (`npm view pendo-server-sdk version` shows it).
+**Install:** `npm install pendo-server-sdk` (tell the user; don't run it yourself unless asked). When you add it to `package.json` by hand, use the newest release (`npm view pendo-server-sdk version` shows it). The package's optional peer range for `@anthropic-ai/sdk` starts at 0.86.0: if the project has an older one, the install prints a peer-dependency warning, so tell the user to upgrade `@anthropic-ai/sdk`.
 
 ### B.1 — Initialize once at startup
 
@@ -353,6 +402,7 @@ if (process.env.PENDO_API_KEY) {
 | LangChain/LangGraph via `setIdentity()` / `setContext()` | ✅ auto | ✅ auto |
 | Direct Gemini (patched) + `setIdentity()` per request | ✅ auto | ✅ auto (turn accumulator) |
 | Direct Anthropic / OpenAI (patched) alone | ✅ auto — GENERATION spans only | ❌ **none** — wrap the entry point with `traceLlm` (B.3) |
+| Anthropic Managed Agents (`client.beta.sessions`) + identity around send/stream | ✅ auto | ✅ auto — the sessions adapter builds the turns (B.6); **no `traceLlm`** |
 | Raw OTel spans | manual | manual (same contract as A.6) |
 
 ### B.2 — Per-request identity + conversation ID
@@ -414,8 +464,32 @@ Do **not** build reaction spans by hand — the exporter keys off `pendo.span.ty
 ### B.5 — Turn boundaries and shutdown
 
 - **Short-lived scripts:** call `pendoSdk.shutdown()` before exit — it drains pending turns and shuts down the provider in one call.
-- **Serverless (Lambda, Cloud Functions):** caution — the current TS SDK's `shutdown()`/`flush()` are fire-and-forget (they don't return the export promise), and the runtime freezes at return, so events flushed on the way out can be dropped. Call `flush()` as early as possible (right after the turn completes, before building the response), and tell the user this is a known limitation until the SDK exposes an awaitable flush.
+- **Serverless (Lambda, Cloud Functions):** `flush()` and `shutdown()` return promises that resolve once the export has settled. `await pendoSdk.flush()` before the handler returns (after the stream loop for Managed Agents sessions), since the runtime freezes at return.
 - **Long-running servers:** call `pendoSdk.closeTurn(conversationId)` at the end of each request for direct-Gemini apps (see B.2); LangChain and `traceLlm` turns emit on their own.
+
+### B.6 — Anthropic Managed Agents sessions
+
+Needs the newest stable `pendo-server-sdk` (the install step above already gets it) and `@anthropic-ai/sdk` >= 0.86.0. Each user message becomes one turn (prompt, model calls with tokens, built-in/MCP/custom tool calls, reply) built from the session's event log. Do **not** put `traceLlm` around session code — the adapter already emits the turn.
+
+- **Install at construction:** `init()` patches a CommonJS client; for ESM (`import Anthropic from "@anthropic-ai/sdk"`) or a bundled app, wrap where the client is built: `const client = instrumentAnthropic(new Anthropic());`. Safe to do in both cases.
+- **Identity where the turn runs:** wrap the `events.stream` read and the `events.send` in `withRequestContext({ visitorId, accountId, conversationId, agentId }, async () => ...)` (or `setContext`/`setIdentity`/`middleware()` already in place for that request), at the identity site from Phase 1 — the worker for a handoff, with identity re-set from the job payload. Only explicit identity counts; `init()` defaults and baggage never open a turn.
+
+```ts
+await withRequestContext({ visitorId: user.id, accountId: user.orgId, conversationId: session.id, agentId: "support-chat" },
+  async () => {
+    const stream = await client.beta.sessions.events.stream(session.id);
+    await client.beta.sessions.events.send(session.id, { events: [{ type: "user.message", content }] });
+    for await (const event of stream) {
+      // existing rendering code, unchanged
+    }
+  });
+```
+
+Open the stream before the send: a stream replays nothing, so one opened after the `user.message` echo never sees the message and no turn opens. If the app sends first, reorder it this way.
+
+- Wrap each background session started inside a request (fire-and-forget summaries, nested helper sessions) in `untracked(() => ...)`. Leave cron/batch session code untouched.
+- Serverless: `await flush()` after the stream loop (B.5).
+- Reactions: `messageIdForSessionTurn(sessionId, userMessageId)` is the reply's `messageId` for `recordReaction()`.
 
 ---
 
@@ -717,7 +791,7 @@ After instrumentation:
    - `suggestedPrompt`, `fileUploaded`, `toolsUsed` only present where the underlying capability exists, omitted otherwise
 
 6. **Path-specific:**
-   - **A/B:** `init()` is called exactly once at startup, not per-request. `visitor_id`/`account_id` set per-request via `set_context` / `set_identity` / `withContext`, not in `init()`. `PENDO_API_KEY` env var documented; `init()` guarded so a missing env var can't crash boot. Direct Anthropic/OpenAI apps have `@trace_llm` / `traceLlm` on the outermost LLM call (auto-patch alone gives traces but no conversation events); reactions use `record_reaction()` / `recordReaction()`, never hand-built spans.
+   - **A/B:** `init()` is called exactly once at startup, not per-request. `visitor_id`/`account_id` set per-request via `set_context` / `set_identity` / `withContext`, not in `init()`. `PENDO_API_KEY` env var documented; `init()` guarded so a missing env var can't crash boot. Direct Anthropic/OpenAI apps have `@trace_llm` / `traceLlm` on the outermost LLM call (auto-patch alone gives traces but no conversation events) — **except** Managed Agents (`beta.sessions`) code, which must have **no** `@trace_llm` / `traceLlm` around it, `set_context` (Python) or explicit request identity (TS) around its send/stream at the identity site, `untracked` around background sessions started inside requests, and (TS ESM) `instrumentAnthropic(client)` where the client is built; reactions use `record_reaction()` / `recordReaction()`, never hand-built spans.
    - **C:** Pendo install snippet verified present (repo grep, user-confirmed tag manager, or added during setup). Only called in client components; SSR files untouched. Selectors are stable (no CSS-in-JS hashes).
    - **D:** `PENDO_SHARED_SECRET` and `PENDO_DATA_ENDPOINT` documented; regional endpoint correct; `visitor_id` mapping confirmed with user; fire-and-forget (no `await` blocking the response). Shared secret referenced only in server-side files — never in browser bundles (D.6 proxy for web apps); proxy endpoint validates the session and resolves identity server-side.
 
@@ -734,6 +808,6 @@ Present one row per (agent, event, call site):
 ### Final reminders
 
 - If any agent IDs are placeholders (`"YOUR_AGENT_ID"`), tell the user to replace them with real IDs from the Pendo UI.
-- **Path A:** remind user to `pip install pendo-server-sdk` and set `PENDO_API_KEY`.
-- **Path B:** remind user to `npm install pendo-server-sdk` and set `PENDO_API_KEY`.
+- **Path A:** remind user to `pip install --extra-index-url https://pendo.jfrog.io/artifactory/api/pypi/pendo-server-sdk/simple pendo-server-sdk` (the newest stable release, with the same index line beside the pin in the dependency file; Managed Agents sessions also need `anthropic` >= 0.92.0) and set `PENDO_API_KEY`.
+- **Path B:** remind user to `npm install pendo-server-sdk` (the newest stable release; a project that has `@anthropic-ai/sdk` needs it at >= 0.86.0, the package's peer floor and the first release with Managed Agents sessions) and set `PENDO_API_KEY`.
 - **Path D:** remind user to set `PENDO_SHARED_SECRET` (from the Pendo UI) and `PENDO_DATA_ENDPOINT` (if not US).
