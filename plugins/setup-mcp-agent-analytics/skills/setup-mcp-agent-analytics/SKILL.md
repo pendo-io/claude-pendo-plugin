@@ -18,7 +18,7 @@ description: >-
 allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
-<!-- Generated from pendo-io/pendo-sdk skills/setup/setup-mcp-agent-analytics at b8b5b05. Edit it there; this copy is replaced at the next mirror. -->
+<!-- Generated from pendo-io/pendo-sdk skills/setup/setup-mcp-agent-analytics at v0.24.0. Edit it there; this copy is replaced at the next mirror. -->
 
 # Set up Pendo MCP Analytics
 
@@ -45,7 +45,7 @@ Look at the project for the MCP framework in use:
 |--------|-----|
 | `pyproject.toml` / `requirements.txt` with `mcp`; `Server(` from `mcp.server.lowlevel`, `FastMCP(` from `mcp.server.fastmcp` (mcp 1.x) or `MCPServer(` from `mcp.server.mcpserver` (mcp 2.x) | **Python** — `pendo-server-sdk` (pip, `[mcp]` extra) |
 | `package.json` with `@modelcontextprotocol/sdk`; `new McpServer(` or `new Server(` | **TypeScript** — `pendo-server-sdk` (npm) |
-| `go.mod` with `github.com/modelcontextprotocol/go-sdk` (or another Go MCP framework, e.g. `mark3labs/mcp-go`) | **Go** — `github.com/pendo-io/pendo-sdk/sdks/go` |
+| `go.mod` with `github.com/modelcontextprotocol/go-sdk` (or another Go MCP framework, e.g. `mark3labs/mcp-go`) | **Go** — `github.com/pendo-io/go-sdk` |
 | `pom.xml` / `build.gradle(.kts)` with `io.modelcontextprotocol.sdk:mcp` or a Spring AI `spring-ai-starter-mcp-server*`; `McpServer.sync(` / `McpServer.async(`, or `@McpTool` methods | **Java** — one of four `io.pendo` artifacts: a Spring AI starter (`pendo-sdk-spring-ai`, `-0x`) when Spring AI builds the server, otherwise the adapter (`pendo-sdk-mcp`, `-0x`). The Java section's first table picks it. |
 | A `.csproj` with `PackageReference Include="ModelContextProtocol"` or `"ModelContextProtocol.AspNetCore"`; `AddMcpServer(`, `[McpServerToolType]`, or `McpServer.Create(` | **.NET** — `Pendo.AgentAnalytics.Mcp` (NuGet) |
 
@@ -58,7 +58,7 @@ Spring AI 1.1 server on MCP SDK 0.18.3") and confirm before proceeding, unless t
 user already named the language or only one server is present.
 
 Then jump to the matching section below: **[Python](#python-pendo-server-sdk)**,
-**[TypeScript](#typescript-pendo-server-sdk)**, **[Go](#go-githubcompendo-iopendo-sdksdksgo)**,
+**[TypeScript](#typescript-pendo-server-sdk)**, **[Go](#go-githubcompendo-iogo-sdk)**,
 **[Java](#java-iopendo)**,
 or **[.NET](#net-pendoagentanalyticsmcp)**.
 
@@ -97,10 +97,29 @@ accepted — `PendoMCPServer` finds the low-level server itself.
 
 ### Install
 
-Requires the `mcp` extra (`pip install "pendo-server-sdk[mcp]"`, Python >= 3.10).
-In the project's dependency file, pin the newest release
+Requires the `mcp` extra and Python >= 3.10:
+
+```
+pip install --extra-index-url https://pendo.jfrog.io/artifactory/api/pypi/pendo-server-sdk/simple "pendo-server-sdk[mcp]"
+```
+
+New releases are published to Pendo's Python repository on JFrog, not to
+PyPI, which keeps only earlier ones. The repository holds this one package,
+so it is an extra index beside PyPI, never a replacement for it, and the
+entry stays. In the project's dependency file, pin the newest release
 (`pendo-server-sdk[mcp]==<version>`; `pip index versions pendo-server-sdk`
-shows it).
+with the same `--extra-index-url` shows it) and put the index line with the
+pin, so the pin resolves in the project's own builds and not only on this
+machine:
+
+```
+--extra-index-url https://pendo.jfrog.io/artifactory/api/pypi/pendo-server-sdk/simple
+pendo-server-sdk[mcp]==<version>
+```
+
+That is `requirements.txt`. A project managed by Poetry, uv or another tool
+gets the same repository as an additional package source in that tool's own
+form, scoped to this one package where the tool allows.
 
 ### Wire it in
 
@@ -131,30 +150,61 @@ On the low-level API, pass the `Server` instance the same way:
 Rules that matter:
 
 - **MCP-only is the default.** `PendoMCPServer.__init__` calls
-  `pendo_sdk.init(..., auto_patch=False)` for you — do NOT also call
-  `pendo_sdk.init()` yourself for a regular agent in the same process (see
-  "Single global init" below for why that's more than a style preference
-  here). Even if the server's tools call OpenAI/Anthropic internally,
-  `auto_patch=False` means those calls emit nothing.
-- **Single global init — no multi-agent coexistence (unlike the TS SDK).**
-  `pendo_sdk.init()` is process-wide, one-shot state: a second call (different
-  `agent_id` or not) logs a warning and no-ops, silently keeping the *first*
-  call's config. Concretely: if the customer already called `pendo_sdk.init()`
-  for a separate regular agent before constructing `PendoMCPServer`, the
-  wrapper's internal `init()` call will no-op — MCP events then get stamped
-  with the *first* agent's `agent_id`/config, not their own. There is currently
-  no supported way to run two independently-configured agents (regular +
-  MCP, or two MCP servers with different `api_key`/`redact`/etc.) in one
-  process. If the user needs both, instrument them in separate processes.
+  `pendo_sdk.init(..., auto_patch=False)` for you, so even if the server's
+  tools call OpenAI/Anthropic internally, those calls emit nothing. Do NOT
+  also call `pendo_sdk.init()` yourself on an MCP-only server: a later
+  `init()` is not ignored. It turns on agent tracing on the wrapper's
+  pipeline and, with its default `auto_patch=True`, patches the LLM client
+  libraries, so those calls start sending events.
+- **Coexistence** (the user explicitly wants a regular agent traced in the
+  same process): construct `PendoMCPServer(server, agent_id=...)` and call
+  `pendo_sdk.init(agent_id=...)` with **different agent ids** — they must
+  surface as separate agents in Pendo. Either order works; the pipeline is
+  shared, and MCP events keep the wrapper's own agent id. Reusing one agent
+  id triggers an SDK warning. One process has one pipeline, so one API key,
+  endpoint and `redact` setting for everything in it, MCP events included,
+  fixed by whichever call builds it: a later `init()` cannot change them
+  and names the ones it was passed in one warning. So when `redact` or
+  custom batching is wanted, call `init()` first; the wrapper then needs
+  only `server` and its own `agent_id`, and constructing it logs
+  `pendo_sdk.init() has already been called. Ignoring duplicate
+  initialization.` once, which is expected (the wrapper joined the
+  pipeline). This skill wires the MCP server only: the regular agent's own
+  wiring (identity, turns) is setup-agent-analytics' job.
 - **Advanced: customizing redact / batch_size / flush_interval_ms.**
-  `PendoMCPServer` only forwards `api_key`, `agent_id`, `visitor_id`,
-  `account_id`, `user_intent_description`, and `endpoint` to `init()` — there's
-  no direct passthrough for `redact`, `batch_size`, or `flush_interval_ms`.
-  To set those, call `pendo_sdk.init(api_key=..., agent_id=..., redact=True,
-  auto_patch=False, ...)` yourself **before** constructing `PendoMCPServer`
-  with the *same* `agent_id` — its internal `init()` call then no-ops (per
-  the rule above) and your config sticks. Pass `auto_patch=False` in that
-  call too, or you break the MCP-only contract.
+  `PendoMCPServer` has no parameter for `redact`, `batch_size` or
+  `flush_interval_ms`. To set them on an MCP-only server, call
+  `pendo_sdk.init(api_key=..., agent_id=..., redact=True, auto_patch=False,
+  ...)` yourself **before** constructing `PendoMCPServer` with the *same*
+  `agent_id`: the wrapper then joins that pipeline and its settings apply.
+  The order matters (an `init()` after the wrapper cannot change these
+  settings), and so does `auto_patch=False` (without it you break the
+  MCP-only contract). The SDK then logs two warnings: that `init()` has
+  already been called (the wrapper's own call, ignored), and that the agent
+  id is used by both `init()` and `PendoMCPServer`. On an MCP-only server,
+  where `init()` is there only to carry these settings, both are expected.
+- **Message content: a Pendo setting, plus a local off switch.** Whether
+  message text is kept is the agent's "Collect message content" setting in
+  Pendo. The SDK fetches it in the background and, when it is off, sends text
+  as `""` with `messageContentWithheld: true`. There is nothing to wire by
+  default. A user who must guarantee that no text leaves the process (before
+  the first fetch, on a failed fetch, or after someone turns the setting back
+  on) can turn on the local switch: `withhold_message_content=True` on
+  `PendoMCPServer` or `pendo_sdk.init()` (or on `PendoSpanExporter` when the
+  host owns the tracer provider), or `PENDO_WITHHOLD_MESSAGE_CONTENT=true` in
+  the environment. It withholds from the first event and the SDK then never
+  fetches the setting. It can only withhold, never turn collection on, and
+  `False` does not override the variable. Add it only when the user asks. If the user wants
+  to drop specific events themselves, point them at the `before_send` hook
+  (README "Filtering events before send"); don't add it by default. It fails
+  closed (a raising or slow hook drops the event), and on stdio
+  `Decision.DROP_CONVERSATION` mutes the SDK until restart, because every call
+  shares one conversation.
+- **The host already owns an OpenTelemetry provider** (exporter-only): don't
+  call `init()`. Add `PendoSpanExporter(...)` (reads `PENDO_*`; put
+  `before_send` here if wanted) to the host's provider and construct
+  `PendoMCPServer(server, tracer_provider=provider)`. The wrapper then builds no
+  pipeline and never flushes; the host flushes its provider.
 - **stdio transport**: stdout is the JSON-RPC channel. Never `print()` in tool
   handlers or elsewhere in the process — it corrupts the protocol stream. To
   see the SDK's own logs (`pendo_sdk` logger, e.g. the
@@ -169,6 +219,9 @@ Rules that matter:
   `Callable[[req], Optional[str]]`. `req` is the Starlette `Request` on
   HTTP/SSE transports (`req.headers`, `req.query_params`) and `None` on
   stdio (use static values there, or return `None`).
+- **Custom event properties** (only when asked):
+  `PendoMCPServer(..., event_properties=fn)`. See
+  [Custom event properties on tool calls](#custom-event-properties-on-tool-calls).
 - **Shutdown**: `pendo_sdk.flush()` blocks synchronously until buffered spans
   are exported (or the internal timeout elapses) — no extra sleep needed
   before a short-lived process exits, unlike SDKs where flush is
@@ -178,7 +231,8 @@ Rules that matter:
 ### Verify data is flowing
 
 1. **Export log**: with logging configured to stderr (see above),
-   `[pendo_sdk] Exported N event(s) to <endpoint>/data/agenticsdk/<key> [200, attempt 1]`.
+   `[pendo_sdk] Exported N event(s) to <endpoint>/data/agenticsdk/<redacted> [200, attempt 1]`
+   (`<redacted>` is literal: the SDK never logs the key).
    No line → check `api_key`, endpoint region, and that `PendoMCPServer(...)`
    was constructed before traffic (and that logging is actually configured —
    silence can mean "not logged", not "not exported"). A
@@ -268,17 +322,49 @@ Rules that matter:
 - **Identity resolvers** receive the tool handler's `extra` on HTTP
   transports (`extra.requestInfo.headers`, `extra.sessionId`) and `null` on
   stdio (use static values there).
+- **Custom event properties** (only when asked): `eventProperties` on
+  `initMcp()` / `new PendoMCPServer({...})`. See
+  [Custom event properties on tool calls](#custom-event-properties-on-tool-calls).
 - **ESM apps**: MCP instrumentation is instance-based and ESM-safe. The
-  general `init()` auto-patching is NOT (it patches the CJS copy of
-  openai/anthropic; ESM imports bypass it) — known SDK issue; relevant only
-  to coexistence setups.
-- **Shutdown**: `flush()`/`shutdown()` cover the MCP pipeline but return
-  `void` — for short-lived processes call `flush()` and allow ~1s before exit.
+  general `init()` auto-patching patches the CJS copy of openai/anthropic,
+  which ESM imports bypass; in a coexistence setup that also records an
+  Anthropic client, instrument that client where it is built:
+  `const client = instrumentAnthropic(new Anthropic());` (needs the newest
+  stable `pendo-server-sdk`; covers `messages.create` and Managed Agents
+  `beta.sessions`).
+- **Message content**: whether message text is collected is a per-agent
+  setting in Pendo ("Collect message content"); the SDK fetches it and
+  withholds text itself when it is off. A user who must guarantee that no
+  text leaves the process can turn on the local off switch:
+  `withholdMessageContent: true` on `initMcp()`/`init()` (or on
+  `new PendoSpanExporter({...})` when the host owns the provider), or
+  `PENDO_WITHHOLD_MESSAGE_CONTENT=true`. It withholds from the first event,
+  the SDK then never fetches the setting, and it can never turn collection
+  on (`false` does not override the variable). Add it only when asked. A user who wants to drop specific events (a sensitive tool, a
+  conversation) can add the `beforeSend` hook (`docs/typescript-sdk-guide.md`,
+  "Message content and `beforeSend`"). Don't add a hook to the default wiring.
+  It fails closed, and on stdio `"drop_conversation"` mutes the SDK until
+  restart, because every call shares one conversation.
+- **OpenTelemetry 2.x host with `init()`** (coexistence): with the newest stable
+  release, `init()` on a host whose registered provider has no `addSpanProcessor` runs in
+  fallback mode instead of recording nothing — Pendo's own spans (MCP, patched
+  LLM clients, decorators) go to a private pipeline; the host's spans are not
+  sent to Pendo and the host never sees Pendo's.
+- **Host owns the tracer provider** (exporter-only, e.g. OpenTelemetry 2.x, no
+  `init()`): put `new PendoSpanExporter({...})` (put `beforeSend` here if
+  wanted) on the host's provider and use
+  `new PendoMCPServer({ server, tracerProvider })` instead of `initMcp()`. The
+  wrapper then builds no pipeline and never flushes; the host flushes its
+  provider.
+- **Shutdown**: `flush()`/`shutdown()` cover the MCP pipeline and return a
+  promise that resolves once the export has settled — for short-lived
+  processes `await flush()` (or `await shutdown()`) before exit.
 
 ### Verify data is flowing
 
 1. **Export log** (stderr):
-   `[pendo_sdk] Exported N event(s) to <endpoint>/data/agenticsdk/<key> [200, attempt 1]`.
+   `[pendo_sdk] Exported N event(s) to <endpoint>/data/agenticsdk/<redacted> [200, attempt 1]`
+   (`<redacted>` is literal: the SDK never logs the key).
    No line → check apiKey, endpoint region, and that the wrapper was
    constructed before traffic.
 2. **Drive real traffic** with Claude Code as the MCP client:
@@ -298,7 +384,7 @@ Rules that matter:
 
 ---
 
-## Go (`github.com/pendo-io/pendo-sdk/sdks/go`)
+## Go (`github.com/pendo-io/go-sdk`)
 
 ### Prerequisites
 
@@ -325,10 +411,10 @@ separate module, so the framework dependency only enters the tree if it's used:
 
 ```bash
 # Servers built on the official MCP Go SDK (github.com/modelcontextprotocol/go-sdk)
-go get github.com/pendo-io/pendo-sdk/sdks/go/adapters/gosdk
+go get github.com/pendo-io/go-sdk/adapters/gosdk
 
 # Core only (custom integrations and other MCP frameworks)
-go get github.com/pendo-io/pendo-sdk/sdks/go
+go get github.com/pendo-io/go-sdk
 ```
 
 ### Wire it in
@@ -340,7 +426,7 @@ and agent responses.
 ```go
 import (
     "github.com/modelcontextprotocol/go-sdk/mcp"
-    "github.com/pendo-io/pendo-sdk/sdks/go/adapters/gosdk"
+    "github.com/pendo-io/go-sdk/adapters/gosdk"
 )
 
 s := mcp.NewServer(&mcp.Implementation{Name: "my-server", Version: "1.0.0"}, nil)
@@ -390,12 +476,31 @@ conversation id`). `gosdk.WithRequireConversationID()` turns the fallback
 off: a call with no session ID is then not recorded, and `WithOnEmit`
 receives a `pendo.MissingConversationIDError`.
 
+**Message content.** Whether message text is collected is the agent's
+"Collect message content" setting in Pendo. The client fetches it in the
+background and, when it is off, blanks the text itself. There is nothing to
+wire by default. A user who must guarantee that no text leaves the process
+can turn on the local off switch: `gosdk.WithWithholdMessageContent()` (core:
+`Config.WithholdMessageContent = true`) or `PENDO_WITHHOLD_MESSAGE_CONTENT=true`.
+It withholds from the first event, the client then never fetches the setting,
+and it can never turn collection on. Add it only when asked. A user who wants to drop
+specific events can add the pre-send hook, `gosdk.WithBeforeSend` (core:
+`Config.BeforeSend`; README "beforeSend hook"); don't add it by default. It
+fails closed (a panic, a timeout or an invalid decision drops the event), and
+on stdio `pendo.DropConversation` mutes the SDK until restart, because every
+call shares one conversation. With `EmitToolCall` (core, synchronous) the
+hook's latency lands on the tool call.
+
+**Custom event properties** (only when asked):
+`gosdk.WithEventPropertiesFunc(fn)` on `gosdk.Instrument`. See
+[Custom event properties on tool calls](#custom-event-properties-on-tool-calls).
+
 ### Custom integrations (no MCP framework)
 
 The core client works with any Go service — build the tool call and emit it:
 
 ```go
-import pendo "github.com/pendo-io/pendo-sdk/sdks/go"
+import pendo "github.com/pendo-io/go-sdk"
 
 client := pendo.New(pendo.Config{
     APIKey:  "your-pendo-app-id",
@@ -644,6 +749,20 @@ your own.
   build the test's server from the unwrapped specifications.
 - **MCP-only.** Only wrapped tools are instrumented; nothing patches LLM
   client libraries.
+- **Message content is a Pendo setting, plus a local off switch.** Whether
+  message text is collected is the agent's "Collect message content" setting
+  in Pendo. The SDK fetches it in the background and withholds text itself
+  when it is off. There is nothing to wire by default. A user who must
+  guarantee that no text leaves the process can turn on
+  `PendoConfig.Builder.withholdMessageContent(true)` or
+  `PENDO_WITHHOLD_MESSAGE_CONTENT=true`: it withholds from the first event,
+  the SDK then never fetches the setting, and it can never turn collection on.
+  Add it only when asked. A user who wants to drop specific events can add
+  `PendoConfig.Builder.beforeSend(...)` (README "Message content and
+  `beforeSend`"); don't add it by default. The hook runs on the tool-call path,
+  so its latency (up to its timeout, 500 ms by default) lands on each event of
+  the call; it fails closed, and on stdio `DROP_CONVERSATION` mutes the SDK
+  until restart.
 - **stdio transport:** stdout is the JSON-RPC channel. Route all logging to
   stderr or a file (SLF4J Simple: `org.slf4j.simpleLogger.logFile=System.err`;
   Spring Boot: `logging.pattern.console=` plus `logging.file.name=...`).
@@ -654,6 +773,10 @@ your own.
   use static values or env vars. A blank visitor goes on the wire as
   `anonymous`, with a one-time WARN (`pendo: tool call "…" has no visitor
   configured or resolved; recording visitorId as "anonymous"`).
+- **Custom event properties** (only when asked):
+  `PendoConfig.Builder.eventPropertiesResolver(fn)`; with the starter, set
+  it in the `PendoConfigCustomizer` bean. See
+  [Custom event properties on tool calls](#custom-event-properties-on-tool-calls).
 - **Conversation id = MCP session id.** No session id (stdio, or a client
   that sends none) → the call is recorded with an empty conversation id plus
   a one-time deprecation warning (`recorded without a conversationId`);
@@ -819,7 +942,24 @@ Rules that matter:
 - **Caller agent** is the client name and version from the `initialize`
   handshake unless `CallerAgentResolver` returns a value; over HTTP, set it to
   the `User-Agent` as in the Identity rule above.
+- **Custom event properties** (only when asked):
+  `options.EventPropertiesResolver`. See
+  [Custom event properties on tool calls](#custom-event-properties-on-tool-calls).
 - **MCP-only.** Nothing patches LLM client libraries.
+- **Message content is a Pendo setting, plus a local off switch.** Whether
+  message text is collected is the agent's "Collect message content" setting
+  in Pendo. The SDK fetches it in the background and withholds text itself
+  when it is off. There is nothing to wire by default. A user who must
+  guarantee that no text leaves the process can set
+  `options.WithholdMessageContent = true` or
+  `PENDO_WITHHOLD_MESSAGE_CONTENT=true`: it withholds from the first event,
+  the SDK then never fetches the setting, and it can never turn collection on.
+  Add it only when asked. A user who wants to drop specific events can set
+  `options.BeforeSend` (`docs/install.md`, "Filtering Events Before They Are
+  Sent"); don't add it by default. The hook runs on the tool-call path, so its
+  latency (up to `BeforeSendTimeout`, 500 ms by default) lands on each event of
+  the call; it fails closed, and on stdio `DropConversation` mutes the SDK
+  until restart.
 - **stdio transport:** stdout is the JSON-RPC channel. The default console
   logger writes to stdout, so anything it logs, including the SDK's own startup
   warning, would corrupt the protocol: keep the `AddConsole(o =>
@@ -864,6 +1004,66 @@ Rules that matter:
 | Every event is visitor `anonymous` | Set `PENDO_VISITOR_ID`, `VisitorId`, or a `VisitorIdResolver`. |
 | A new conversation for every call over HTTP | The transport issues no session id; enable sessions. |
 | Last events of a run missing | The process exited before the queue drained; stop the host cleanly, or `Flush()` and dispose the `PendoMcpServer`. |
+
+---
+
+## Custom event properties on tool calls
+
+Add this only when the user asks to split their MCP analytics by something
+only their server knows about a call: a project, a tenant, a plan. The
+default wiring has none. The host registers one function on the wrapper; the
+SDK calls it once per tool call, before the handler, and sends what it
+returns as `eventProperties` on every event of that call (the four tool-call
+events, or the one `missing_capability` event of `get_additional_tools`).
+Returning nothing sends none.
+
+| SDK | Register it with | The function |
+|-----|------------------|--------------|
+| Python | `PendoMCPServer(..., event_properties=fn)` | Takes a `pendo_sdk.ToolCallView` (`tool_name`, `arguments`, `meta`, `conversation_id`, `caller_agent`, `request`) and returns a dict, or `None` for none. A plain function: an `async def` returns a coroutine, not a dict. |
+| TypeScript | `eventProperties` on `initMcp()` / `new PendoMCPServer({...})` | Takes a `ToolCallView` (`toolName`, `arguments`, `meta`, `conversationId`, `callerAgent`, `extra`) and returns a plain object, or `undefined` for none. Synchronous: an `async` function records no properties. A `BigInt`, `Map`, `Set` or non-finite number anywhere in it drops the whole object. |
+| Go | `gosdk.WithEventPropertiesFunc(fn)` on `gosdk.Instrument` | `func(ctx context.Context, call gosdk.CallView) map[string]any` (`ToolName`, `Arguments`, `Meta`, `ConversationID`, `CallerAgent`, `Request`), `nil` for none. Must be safe for concurrent use. Numbers in `Arguments` are `json.Number`. |
+| Java | `PendoConfig.Builder.eventPropertiesResolver(fn)` (starter: in the `PendoConfigCustomizer` bean) | `Function<RequestContext, Map<String, Object>>`, the same `RequestContext` the identity resolvers get (`toolName()`, `arguments()`, `meta()`, `conversationId()`, `callerAgent()`, `transportAttribute(key)`), `null` for none. One value of an unsupported type (a `UUID`, an enum, an `Instant`, a record) drops the whole map: convert it with `toString()` first. |
+| .NET | `options.EventPropertiesResolver` | `Func<RequestContext, IReadOnlyDictionary<string, object?>?>`, the same `RequestContext` the identity resolvers get, `null` for none. `Meta` may be `null`, and `Arguments["x"]` throws when the client left the argument out: use `TryGetValue`. |
+
+```ts
+import { initMcp, type ToolCallView } from "pendo-server-sdk";
+
+initMcp({
+  server,
+  apiKey: "<app api key>",
+  agentId: "<AA agent id>",
+  eventProperties: (call: ToolCallView) => {
+    const projectId = call.arguments.projectId;
+    return typeof projectId === "string" ? { projectId } : undefined;
+  },
+});
+```
+
+Rules that hold in all five:
+
+- **Read, don't work.** The function runs on the tool-call path with no
+  timeout, so keep it to reading what it is given (arguments, `_meta`, a
+  header). Several calls can be in flight at once, so it must not depend on
+  shared mutable state. The arguments it sees never hold the intent argument
+  (`user_intent`).
+- **A failure costs the properties, never the call.** A function that throws,
+  a value JSON cannot encode, or more than 25,600 bytes of JSON records the
+  call without properties (never trimmed) and warns once per kind.
+- **Strings are blanked while message content is withheld** (the agent's
+  setting is off in Pendo, or the local switch is on): every string value
+  arrives as `""`; numbers and booleans are kept. Send an id that must
+  survive as a number. Where the SDK's `redact` option is on, the strings
+  are redacted like any other content, so a ten-digit id sent as a string
+  can be replaced as a phone number. Never put message text in them.
+- **Python and TypeScript:** once the function is registered it is the only
+  source of `eventProperties` for the server's events; values set through
+  `set_identity(event_properties=...)` / `setIdentity({ eventProperties })`
+  no longer reach them.
+
+Each SDK's own docs have the full rules: the Python README ("Custom event
+properties", "On MCP tool calls"), `docs/typescript-sdk-guide.md` ("Custom
+event properties on tool calls"), and the Go README, the Java README and
+.NET `docs/install.md` under that same heading.
 
 ---
 
