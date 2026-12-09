@@ -19,7 +19,7 @@ are a different tool: `setOrchestrateEmailDetails` (Pendo-delivered HTML editor 
    the write tool.
 4. Draft HTML; iterate with the user; call `updateOrchestrateEmailContent` per approved email. After a successful
    save, tell the user what the tool returned (`resultSummary`, `emailUrl`); do not claim the email was previewed
-   in the UI unless the user did.
+   in the UI unless the user did. To show how a Pendo HTML email looks, `viewOrchestrateEmail` renders a preview.
 
 **Multi-email journeys:** one save per email, in journey order; label drafts by step **name**.
 

@@ -58,10 +58,12 @@ In practice:
    the target is unclear, STOP and ask which split.
 3. **Set saved-segment criteria:** resolve `segmentId` with **`segmentList`** (steps 2–3 under **Audience**
    above), then **`setOrchestrateJourneyConditionNodeRule`** with `journeyId`, `stepId`, and `segmentId`.
-4. **Clear criteria:** **`setOrchestrateJourneyConditionNodeRule`** with `clearCriteria: true` only — do not
-   pass `segmentId` or call `segmentList`.
+4. **Set custom criteria (no saved segment):** **`setOrchestrateJourneyConditionNodeRule`** with `journeyId`,
+   `stepId`, and `definition`: same rule format as `buildPendoSegment`; the entities it uses must already exist.
+5. **Clear criteria:** **`setOrchestrateJourneyConditionNodeRule`** with `clearCriteria: true` only — do not
+   pass `segmentId`, `definition` or call `segmentList`.
 
-Custom or compound split rules (not one saved segment) remain **Orchestrate UI only**.
+Pass exactly one of `segmentId`, `definition` or `clearCriteria`.
 
 ---
 

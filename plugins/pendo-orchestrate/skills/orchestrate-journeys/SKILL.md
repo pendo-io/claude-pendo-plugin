@@ -46,8 +46,10 @@ file output and send steps. Details: `references/content-guide.md`.
 Only report what MCP tools returned in this conversation. Read each tool's description, `WithWorkflow`, and
 `NotFor` before you call it — that is the source of truth for what is readable and writable, not this skill.
 
-Never say the journey is "ready", "complete", or that emails or guides "have no content". Get tools do not expose email
-message content, guide HTML, or conditional-split rules; missing fields in a response are not proof something is unset.
+Never say the journey is "ready", "complete", or that a guide "has no content". Get tools do not expose guide HTML
+or conditional-split rules. `getOrchestrateEmail` returns the HTML of a Pendo HTML email (`htmlBody`, may be cut), not
+the content of an integrated or guide-based email; say an email has no content only when it returns
+`unreadableReason` `no_html_content`. Missing fields in a response are not proof something is unset.
 
 If a write returns `field_not_editable` or `permission_denied`, explain and stop.
 
@@ -96,7 +98,9 @@ request are normal — chain references in order (e.g. configure → content →
 | ----------- | ---- |
 | **Create** a new journey | `references/intake.md` |
 | **Configure / edit** settings (audience, conditional split criteria, schedule, goal, rename, description, step wait and early-exit trigger) | `references/configuration.md` |
-| **Add or copy a step** on an existing journey (email, guide, conditional split) | `addOrchestrateJourneyEmailNode` / `cloneOrchestrateJourneyEmail` for email, `addOrchestrateJourneyGuideNode` / `cloneOrchestrateJourneyGuide` for guides, `addOrchestrateJourneyConditionNode` for a conditional split. Read the tool's `WithWorkflow` and `NotFor` first (draft or review journeys only, 20 message steps at most). Deleting a step or connecting to an existing step is UI only |
+| **Add or copy a step** on an existing journey (email, guide, conditional split) | `addOrchestrateJourneyEmailNode` / `cloneOrchestrateJourneyEmail` for email, `addOrchestrateJourneyGuideNode` / `cloneOrchestrateJourneyGuide` for guides, `addOrchestrateJourneyConditionNode` for a conditional split, `addOrchestrateJourneyIntegratedEmailNode` for a HubSpot, Marketo or Eloqua email. Read the tool's `WithWorkflow` and `NotFor` first (draft or review journeys only, 20 message steps at most) |
+| **Remove a step** (email, guide or conditional split) from an existing journey | `removeOrchestrateJourneyNode` with `nodeId` set to the step's `stepId`. Read its `WithWorkflow` first (draft or review journeys only; Start and Exit cannot be removed). The email or guide behind a removed step is deleted too, and a conditional split can only be removed when both branches lead to Exit |
+| **Copy a whole journey** into a new draft journey | `cloneOrchestrateJourney` with `sourceJourneyId` (find it with `listOrchestrateJourneys`). Read its `WithWorkflow` and `NotFor` first |
 | **Change journey structure** on an existing journey (steps, waits, splits) | Scan your MCP tools for one whose **description** says it can **add, remove, or change journey steps, wait durations, or conditional splits** on an **existing** journey (not create, not email or guide content). Read `WithWorkflow` and `NotFor` on each candidate. If none match: **Capability boundary** above |
 | **Write or update email content** (HTML body; subject and sender use `setOrchestrateEmailDetails`) | `references/content-email.md` |
 | **Write or update guide content** | `references/content-guide.md` |
