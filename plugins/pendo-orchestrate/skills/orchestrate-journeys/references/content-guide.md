@@ -42,8 +42,9 @@ Every call creates a **new** guide. It never attaches an existing one.
 2. `getOrchestrateJourneySteps` (same status and 20-step checks), then resolve `edgeId` as above.
 3. `cloneOrchestrateJourneyGuide` with `journeyId`, `edgeId`, `sourceGuideId` (optional `name`).
 
-The source must be in the **same application** and be a building-block guide. If the server rejects the source
-(`validation_error`), relay the reason and do not retry.
+The source can be a standalone guide or a guide in a journey, but must be in the **same application**. The server
+rejects an NPS, form, watermark, Resource Center, announcement or email guide, and a guide with `editorType`
+`html`. On rejection (`validation_error`), relay the reason and do not retry.
 
 ---
 
