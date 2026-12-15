@@ -30,7 +30,7 @@
     {
       "name": "pendo-orchestrate",
       "source": "./plugins/pendo-orchestrate/",
-      "description": "Create, configure, and edit draft Orchestrate email journeys via Pendo MCP — multi-email journeys and conditional split flows; plus read-only insights: journey checkups, reach diagnosis, outcome checks, program reports. Activation in Orchestrate UI."
+      "description": "Create, configure, and edit draft Orchestrate journeys with email or guide steps via Pendo MCP — multi-step journeys and conditional split flows; plus read-only insights: journey checkups, reach diagnosis, outcome checks, program reports. Activation in Orchestrate UI."
     }
   ]
 }

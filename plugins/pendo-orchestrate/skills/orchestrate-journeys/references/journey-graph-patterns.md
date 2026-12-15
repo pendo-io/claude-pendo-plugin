@@ -58,4 +58,4 @@ Start -> [Introduction] -> (conditional split) --Yes--> [Power-user tips] -> Exi
 
 Split has **no wait**. Split **topology** is set at create; Yes/No **criteria** are not `templateJson`. After
 create, set **Yes** criteria (saved segment) with **`setOrchestrateJourneyConditionNodeRule`** — full workflow in
-`references/configuration.md`. Compound or custom split rules — Orchestrate UI only.
+`references/configuration.md`. Custom split rules — `definition` on `setOrchestrateJourneyConditionNodeRule` (see `references/configuration.md`).

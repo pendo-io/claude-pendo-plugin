@@ -1,6 +1,6 @@
 # Pendo Orchestrate
 
-Create, configure, and edit draft Orchestrate email journeys via Pendo MCP — multi-email journeys and conditional split flows. Activation stays in the Orchestrate UI.
+Create, configure, and edit draft Orchestrate journeys with email or guide steps via Pendo MCP — multi-step journeys and conditional split flows. Activation stays in the Orchestrate UI.
 
 ## Skills
 

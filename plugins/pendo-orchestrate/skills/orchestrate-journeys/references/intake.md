@@ -37,7 +37,7 @@ above (resolve `subId` / `appId`, `listOrchestrateJourneys` when needed, create 
 straight to approval.
 
 1. Acknowledge what they shared — do not re-ask Round 1.
-2. Briefly note any Round 2 topics they skipped (audience, schedule, goal, email content) and that those can
+2. Briefly note any Round 2 topics they skipped (audience, schedule, goal, email or guide content) and that those can
    wait until after create unless they specified them.
 3. **Confirm and proceed** — summarize the create tool and graph you will use, then ask for approval to create.
    Do not invent filler questions to satisfy two rounds.
@@ -49,7 +49,7 @@ After they approve (or Round 2 finishes), resolve any remaining `subId` / `appId
 
 1. **Journey name** — Shown in the Orchestrate UI (e.g. "Q1 onboarding").
 2. **Application** — Which Pendo application this journey belongs to.
-3. **What to build** — In plain language: how many emails, wait days between them, and any branching.
+3. **What to build** — In plain language: how many steps (emails or guides), wait days between them, and any branching.
    Infer the create tool from this — do not ask the user to pick a technical template category.
    For common shapes, see the use-case table in `references/journey-graph-patterns.md`.
 
@@ -60,8 +60,8 @@ After they approve (or Round 2 finishes), resolve any remaining `subId` / `appId
 5. **Schedule** — When should the journey start? (date and time in subscription timezone; required before
    activation — set now or in configuration after create).
 6. **Conversion goal** — Page, feature, or track event (if any).
-7. **Email content** — Body for email steps (optional now; `references/content-email.md` after create when
-   the user wants content).
+7. **Email or guide content** — Body for email or guide steps (optional now; `references/content-email.md` or
+   `references/content-guide.md` after create when the user wants content).
 
 After Round 2 (or skips), resolve `subId` and `appId` via `references/identify-journey.md` if still unknown,
 then create.
@@ -71,13 +71,14 @@ then create.
 ## Choose the create tool
 
 Pick the tool from **graph shape** (see table). Set `emailType` (marketing or transactional) in each
-email node's `messageData` when using `createOrchestrateJourneyFromJson`. The built-in template is one
+email node's `messageData` when using `createOrchestrateJourneyFromJson`. For a guide step, set
+`messageData.type` to `Guide` (optional `messageData.rawHtmls` for its HTML). The built-in template is one
 marketing email step.
 
 | User need | Tool |
 |-----------|------|
 | One email step, built-in graph (marketing) | `createOrchestrateJourneyFromTemplate` with `templateId` `mcpSingleEmailJourneyTemplate` |
-| Multiple emails, wait days, a conditional split, transactional email, or any custom graph | `createOrchestrateJourneyFromJson` with `templateJson` |
+| Multiple steps, wait days, guide steps, a conditional split, transactional email, or any custom graph | `createOrchestrateJourneyFromJson` with `templateJson` |
 
 **Do not** use ids from `listOrchestrateJourneyTemplates` as create inputs (see
 `references/troubleshooting.md`).
@@ -97,7 +98,7 @@ Read the chosen create tool's **input schema** before calling it. Both create to
 3. Call `getOrchestrateJourneySteps` and confirm step names and wait days match what the user asked for.
 4. On validation failure, read the tool error and JSON Schema; retry once before asking the user for help.
 
-Then continue to `references/configuration.md` and/or `references/content-email.md` for anything the user
+Then continue to `references/configuration.md`, `references/content-email.md` and/or `references/content-guide.md` for anything the user
 asked for in intake.
 
 ---
@@ -108,4 +109,4 @@ asked for in intake.
 - Share the journey link prominently after create (`journeyUrl` in the create response).
 - Summarize what was set vs what remains (use the capability boundary rule in `SKILL.md`).
 - Do not open with "Here's the journey:" — describe what you built and why.
-- Invite changes: segment, timing, extra emails, conditional split structure, or email content.
+- Invite changes: segment, timing, extra email or guide steps, conditional split structure, or email or guide content.
