@@ -87,8 +87,8 @@ Ask these together in a single message. Frame them as optional — the user can 
    that capture the look or tone they're going for. Upload images directly if available.
    *(Skip if nothing comes to mind.)*
 
-7. **Anything custom** — Does the guide need anything unusual, such as animations, a third-party
-   integration, or HTML they already have?
+7. **Anything custom** — Do they have HTML they want to use, or is there anything they want
+   that might need custom code?
    *(Skip if not — we'll build a native Pendo guide.)*
 
 After the user responds to Round 2 (or skips it), resolve their theme choice before proceeding to Step 2.
@@ -138,8 +138,8 @@ Default to a **building block** guide. Build an **HTML** guide only when:
 
 - the user gave you HTML to use as the guide (pasted or as a file),
 - the user explicitly asked for an HTML guide, or
-- the guide needs something blocks cannot build, such as animations or a third-party integration, or
-  `createBuildingBlockGuide` refused the request because it cannot build it.
+- the user wants something `createBuildingBlockGuide` cannot build, or it refused the request because it
+  cannot build it.
 
 In the last two cases, tell the user it will be an HTML guide and why before you go ahead. Do not switch to
 HTML only for finer styling: building block guides support custom `style` and `containerStyle`.
@@ -182,7 +182,7 @@ Alert, Poll, Promotion, Cross-sell/Upsell), including that an announcement is si
 
 Layouts that need a target element are not available for building block guides made here, and existing guides cannot be edited or published through this
 skill. For anything the tool cannot build, send the user to the Pendo guide designer, or build an HTML guide
-if the need is animation or an integration.
+if what they want needs custom code.
 
 ---
 
