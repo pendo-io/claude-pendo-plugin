@@ -142,7 +142,7 @@ This marketplace contains five plugins:
 
 | Skill | Description |
 |:------|:------------|
-| `pendo-guide-creator` | Runs a short intake conversation, then creates a Pendo in-app guide: a native building block guide (from a layout or text/image/video/button blocks) by default, or an HTML/CSS/JS guide when asked for or when blocks cannot build it (animations, integrations) |
+| `pendo-guide-creator` | Runs a short intake conversation, then creates a Pendo in-app guide |
 | `guide-management` | Review the weekly Guide Signals for an app — archive, deactivate, and anomaly recommendations with their evidence and as-of date — then mute a signal or deactivate/archive the guide on your explicit choice |
 
 ### pendo-orchestrate skills

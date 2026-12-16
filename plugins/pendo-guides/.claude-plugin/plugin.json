@@ -2,7 +2,7 @@
   "name": "pendo-guides",
   "displayName": "Pendo Guides",
   "version": "1.4.2",
-  "description": "Create Pendo in-app guides (walkthroughs, announcements, alerts, polls, promotions) from a short intake conversation, as native building block guides by default or as HTML/CSS/JS when needed, and review guide signals to mute, deactivate, or archive stale guides",
+  "description": "Create Pendo in-app guides, and review guide signals to mute, deactivate, or archive stale guides",
   "author": {
     "name": "Pendo",
     "email": "plugins@pendo.io"

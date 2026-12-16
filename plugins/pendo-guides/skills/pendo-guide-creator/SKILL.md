@@ -1,10 +1,7 @@
 ---
 name: pendo-guide-creator
 description: >
-  Creates Pendo in-app guides. By default it builds a native Pendo guide (from one of the subscription's
-  layouts, or from text, image, video and button blocks) through the Pendo MCP server and returns a link to
-  edit it in Pendo. It builds an HTML/CSS/JS guide only when the user asks for HTML or needs something blocks
-  cannot do (animations, third-party integrations). Trigger this skill whenever a user types
+  Creates Pendo in-app guides. Trigger this skill whenever a user types
   /pendo-guides:pendo-guide-creator or uses natural language like "create a guide", "build a Pendo guide", "write a
   walkthrough", "make an announcement guide", "create an alert", "build a poll", or "write an in-app
   message". Also trigger when the user describes a guide use case — e.g. "I want to onboard new users",
