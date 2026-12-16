@@ -87,8 +87,8 @@ Ask these together in a single message. Frame them as optional — the user can 
    that capture the look or tone they're going for. Upload images directly if available.
    *(Skip if nothing comes to mind.)*
 
-7. **Anything custom** — Does the guide need anything beyond text, images, videos and buttons, such as
-   animations, a third-party integration, or HTML they already have?
+7. **Anything custom** — Does the guide need anything unusual, such as animations, a third-party
+   integration, or HTML they already have?
    *(Skip if not — we'll build a native Pendo guide.)*
 
 After the user responds to Round 2 (or skips it), resolve their theme choice before proceeding to Step 2.
