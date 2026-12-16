@@ -27,13 +27,12 @@ one-shot prompt, always run through the intake questions first. The intake exist
 user may not think to include — skipping it produces generic guides. The user can skip any optional question,
 but they must be asked.
 
-**MCP server availability:** Creating guides in Pendo and looking up themes need the `pendo-external` MCP
-server's tools (`createBuildingBlockGuide`, `listBuildingBlockLayouts`, `listThemes`, `listAllApplications`,
-`viewGuide`). If they are not available, or a call fails because the server is not authenticated, do NOT
-silently fall back to a different approach. Tell the user the Pendo MCP server is not configured or not
-connected, and ask if they'd like to run `/mcp` in Claude Code and complete the authentication flow (steps at
-https://support.pendo.io/hc/en-us/articles/41102236924955-Connect-to-the-Pendo-MCP-server). Without the server
-you can still write an HTML guide as a file (Step 3b), but you cannot create a building block guide.
+**MCP server availability:** Creating guides in Pendo and looking up themes use the tools of the
+`pendo-external` MCP server. If those tools are not available, or a call fails because the server is not
+authenticated, do NOT silently fall back to a different approach. Tell the user the Pendo MCP server is not
+configured or not connected, and ask if they'd like to run `/mcp` in Claude Code and complete the
+authentication flow, or look up how to connect the Pendo MCP server in Pendo's support documentation. Without
+the server you can still write an HTML guide as a file (Step 3b), but you cannot create a guide in Pendo.
 
 ---
 
@@ -114,8 +113,7 @@ When the user provides a theme preference in question 5, resolve it as follows:
 authenticated, do NOT silently fall back to a different approach. Instead, inform the user that the
 Pendo MCP server is not configured or not connected, and ask if they'd like to:
 - Connect the Pendo MCP server by running `/mcp` in Claude Code and completing the authentication
-  flow, or follow the steps at
-  https://support.pendo.io/hc/en-us/articles/41102236924955-Connect-to-the-Pendo-MCP-server
+  flow, or look up how to connect it in Pendo's support documentation
 - Provide the theme details another way (image, CSS, hex colors, etc.)
 
 **Subscription ID resolution:** If the Pendo MCP server is available and a theme lookup is needed,
@@ -296,8 +294,7 @@ authenticate, then retry. If the tool refuses the guide, do not retry: tell the 
 ### If the server is not connected
 
 Do not attempt to send the guide. Let the user know connecting the Pendo MCP server would let you send guides
-to Pendo as a draft, and point them to
-https://support.pendo.io/hc/en-us/articles/41102236924955-Connect-to-the-Pendo-MCP-server
+to Pendo as a draft, and point them to Pendo's support documentation for connecting it.
 
 ---
 
