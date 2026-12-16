@@ -151,9 +151,9 @@ Alert, Poll, Promotion, Cross-sell/Upsell), including that an announcement is si
 
 ## Step 3a — Create a Building Block Guide
 
-1. **Resolve the target.** Only create the guide in a subscription and web application the user chose or
+1. **Resolve the target.** Only create the guide in a subscription and application the user chose or
    confirmed. If they have more than one and haven't said which, ask — never pick for them. Use
-   `listAllApplications` to help them choose. Only standard web apps are supported.
+   `listAllApplications` to help them choose.
 2. **Resolve the theme** (see Theme Resolution). `listThemes` gives the `themeId`; without one, the
    application's default theme applies. Tell the user what a theme does and does not cover: it styles the
    text and button blocks, but colors, fonts and layout from an image, CSS file or hex values are not
@@ -180,8 +180,7 @@ Alert, Poll, Promotion, Cross-sell/Upsell), including that an announcement is si
 
 ### Limits to tell the user about
 
-Building block guides made here are for web applications only (no mobile or extension apps), layouts that
-need a target element are not available, and existing guides cannot be edited or published through this
+Layouts that need a target element are not available for building block guides made here, and existing guides cannot be edited or published through this
 skill. For anything the tool cannot build, send the user to the Pendo guide designer, or build an HTML guide
 if the need is animation or an integration.
 
@@ -281,7 +280,7 @@ Phrase it as an invitation, e.g.:
 If the user confirms, call `createGuideFromHtml`:
 - Pass each step's full HTML as an entry in the `rawHtmls` array (one entry per step, in order).
 - Resolve `subId` and `appId` first — reuse what was confirmed earlier. Otherwise ask which subscription and
-  web application, calling `listAllApplications` to help the user pick. Only standard web apps are supported.
+  application, calling `listAllApplications` to help the user pick.
 - Preview first with `viewGuide`, passing the same `appId`, `rawHtmls`, `layoutType` and `guideName`, unless
   the user asks to skip it, and create the guide only once they approve.
 - Offer a sensible `guideName`, and use `layoutType: "overlay"` for modal/lightbox guides or `"embedded"`
