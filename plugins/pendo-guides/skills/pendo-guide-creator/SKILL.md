@@ -55,9 +55,9 @@ if the user already provided some context. Acknowledge what they've shared, then
 Ask these three together in a single friendly message:
 
 1. **Guide type** — Which type are they building?
-   - Present the options: Walkthrough, Announcement, Alert, Poll, Promotion, Cross-sell/Upsell
+   - Present the options: Walkthrough, announcement, Alert, Poll, Promotion, Cross-sell/Upsell
    - If they're unsure, ask what they're trying to accomplish and recommend the right type.
-   - If they request a multi-step Announcement, note that Announcements are single-step and ask if
+   - If they request a multi-step announcement, note that announcements are single-step and ask if
      they'd like a Walkthrough instead.
 
 2. **Goal / purpose** — What should this guide accomplish? What behavior are they trying to drive?
@@ -149,10 +149,8 @@ Default to a **building block** guide. Build an **HTML** guide only when:
 In the last two cases, tell the user it will be an HTML guide and why before you go ahead. Do not switch to
 HTML only for finer styling: building block guides support custom `style` and `containerStyle`.
 
-Applications that do not allow code blocks cannot take HTML guides — use building blocks there.
-
-Then confirm the guide type's structural rules in `references/guide-types.md` (Walkthrough, Announcement,
-Alert, Poll, Promotion, Cross-sell/Upsell), including that an Announcement is single-step.
+Then confirm the guide type's structural rules in `references/guide-types.md` (Walkthrough, announcement,
+Alert, Poll, Promotion, Cross-sell/Upsell), including that an announcement is single-step.
 
 ---
 
@@ -173,16 +171,10 @@ Alert, Poll, Promotion, Cross-sell/Upsell), including that an Announcement is si
    A guide made from a layout uses the layout's default content: you cannot change its text or button
    actions through the tool. Say so, and note they can edit the text in the Pendo guide designer or use
    blocks if the exact text matters.
-4. **Custom blocks.** If the user chose blocks (or no layout fits), call `createBuildingBlockGuide` with `steps` (one step for a single-step guide;
-   several for a walkthrough, with `next`/`previous` button actions between them):
-   - Block types: text (markdown, styled title/subtitle/paragraph or custom), image, video, divider,
-     button, row. Text blocks use markdown — no `#` headings, set the style instead.
-   - Limits: at most 20 rows per step and 20 steps; at most 2 blocks per row (1 may be a button), or up to
-     4 buttons in a row of only buttons; text blocks up to 2000 characters; button labels up to 50 characters.
-   - Images need a link or a file the user gave you; videos need a link to a supported provider. Never invent
-     a link: ask first, or offer a placeholder image and add it only if they accept.
-   - Embedded and announcement (Resource Center) guides are supported through `embed` and `announcement`;
-     read the tool description for their extra rules.
+4. **Custom blocks.** If the user chose blocks (or no layout fits), call `createBuildingBlockGuide` with
+   `steps` (one step for a single-step guide; several for a walkthrough). The tool description lists the
+   available blocks, limits and rules, so follow it rather than this skill. Never invent an image or video
+   link: ask first, or offer a placeholder image and add it only if they accept.
    Write the copy following `references/guide-types.md` and the org content guidelines from the intake.
 5. **Preview before creating** with `viewGuide`, passing the same `appId`, `steps`, `themeId`,
    `containerStyle`, `embed`, `announcement` and `guideName`, unless the user asks to skip it. If they ask
@@ -193,12 +185,10 @@ Alert, Poll, Promotion, Cross-sell/Upsell), including that an Announcement is si
 
 ### Limits to tell the user about
 
-Building block guides made here are limited to: web applications only (no mobile or extension apps);
-layouts that need a target element or poll questions are not available; polls and other block types beyond
-those above are not available; video and svg files cannot be uploaded (videos are links); dark mode styles
-are not supported; and existing guides cannot be edited or published through this skill. For anything
-blocks cannot do, send the user to the Pendo guide designer, or build an HTML guide if the need is
-animation or an integration.
+Building block guides made here are for web applications only (no mobile or extension apps), layouts that
+need a target element are not available, and existing guides cannot be edited or published through this
+skill. For anything the tool cannot build, send the user to the Pendo guide designer, or build an HTML guide
+if the need is animation or an integration.
 
 ---
 
@@ -251,7 +241,7 @@ the loop until the user is satisfied. Never treat the first output as final.
 - If the user says "make it sound more [adjective]" — adjust tone throughout while preserving meaning.
 
 **Structural changes** (add/remove steps, change guide type):
-- If adding a step to an Announcement: gently remind them Announcements are single-step, and ask if
+- If adding a step to an announcement: gently remind them announcements are single-step, and ask if
   they'd like to convert to a Walkthrough instead.
 - If removing steps from a Walkthrough: renumber progress indicators automatically.
 - If changing guide type entirely: start from Step 2 to reapply the correct structural rules.
@@ -304,8 +294,7 @@ If the user confirms, call `createGuideFromHtml`:
 - After creation, share the returned guide URL so the user can open and finish it in Pendo.
 
 If a call fails because the server is not authenticated, tell the user to run `/mcp` in Claude Code to
-authenticate, then retry. If it fails because the application does not allow code blocks, do not retry:
-offer a building block guide instead.
+authenticate, then retry. If the tool refuses the guide, do not retry: tell the user why and offer a building block guide instead.
 
 ### If the server is not connected
 

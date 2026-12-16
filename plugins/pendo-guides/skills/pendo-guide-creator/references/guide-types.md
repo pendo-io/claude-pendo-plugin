@@ -145,7 +145,7 @@ expand usage or upgrade. A specialized promotion with a revenue focus.
 | Guide Type        | Max Copy Length                          |
 |-------------------|------------------------------------------|
 | Walkthrough step  | 2–4 sentences per step                   |
-| Announcement      | 1 paragraph (4 lines max)                |
+| announcement      | 1 paragraph (4 lines max)                |
 | Alert             | 1–3 sentences                            |
 | Poll              | 1 question per step; options as labels   |
 | Promotion         | Headline + 1–2 sentences                 |
@@ -162,10 +162,10 @@ Use this when the user isn't sure which type to recommend:
 | User goal | Recommended type |
 |---|---|
 | Onboard new users step by step | Walkthrough |
-| Announce a new feature | Announcement |
+| Announce a new feature | announcement |
 | Notify of urgent system issue | Alert |
 | Collect in-product feedback | Poll |
 | Promote an event or campaign | Promotion |
 | Encourage a plan upgrade | Cross-sell/Upsell |
 | Provide contextual UI hint | Tooltip (via Walkthrough step) |
-| Non-blocking persistent notice | Banner (via Alert or Announcement) |
+| Non-blocking persistent notice | Banner (via Alert or announcement) |
