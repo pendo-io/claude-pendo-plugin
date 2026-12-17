@@ -3,7 +3,7 @@ name: pendo-guide-creator
 description: >
   Creates Pendo in-app guides. Trigger this skill whenever a user types
   /pendo-guides:pendo-guide-creator or uses natural language like "create a guide", "build a Pendo guide", "write a
-  walkthrough", "make an announcement guide", "create an alert", "build a poll", or "write an in-app
+  walkthrough", "announce a new feature in-app", "create an alert", "build a poll", or "write an in-app
   message". Also trigger when the user describes a guide use case — e.g. "I want to onboard new users",
   "we're launching a feature and want to notify users in-app", or "I need to collect feedback in the product."
   Always use this skill proactively when any Pendo guide creation is requested, even if the request is casual
@@ -51,10 +51,8 @@ if the user already provided some context. Acknowledge what they've shared, then
 Ask these three together in a single friendly message:
 
 1. **Guide type** — Which type are they building?
-   - Present the options: Walkthrough, announcement, Alert, Poll, Promotion, Cross-sell/Upsell
+   - Present the options: Walkthrough, Alert, Poll, Promotion, Cross-sell/Upsell
    - If they're unsure, ask what they're trying to accomplish and recommend the right type.
-   - If they request a multi-step announcement, note that announcements are single-step and ask if
-     they'd like a Walkthrough instead.
 
 2. **Goal / purpose** — What should this guide accomplish? What behavior are they trying to drive?
    (e.g. "introduce the new dashboard", "notify users of scheduled maintenance")
@@ -144,8 +142,8 @@ Default to a **building block** guide. Build an **HTML** guide only when:
 In the last two cases, tell the user it will be an HTML guide and why before you go ahead. Do not switch to
 HTML only for finer styling: building block guides support custom `style` and `containerStyle`.
 
-Then confirm the guide type's structural rules in `references/guide-types.md` (Walkthrough, announcement,
-Alert, Poll, Promotion, Cross-sell/Upsell), including that an announcement is single-step.
+Then confirm the guide type's structural rules in `references/guide-types.md` (Walkthrough, Alert, Poll,
+Promotion, Cross-sell/Upsell).
 
 ---
 
@@ -235,8 +233,6 @@ the loop until the user is satisfied. Never treat the first output as final.
 - If the user says "make it sound more [adjective]" — adjust tone throughout while preserving meaning.
 
 **Structural changes** (add/remove steps, change guide type):
-- If adding a step to an announcement: gently remind them announcements are single-step, and ask if
-  they'd like to convert to a Walkthrough instead.
 - If removing steps from a Walkthrough: renumber progress indicators automatically.
 - If changing guide type entirely: start from Step 2 to reapply the correct structural rules.
 

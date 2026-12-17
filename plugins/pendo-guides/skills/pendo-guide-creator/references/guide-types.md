@@ -35,32 +35,9 @@ modals, or highlights that guide the user through completing tasks or understand
 
 ---
 
-## ANNOUNCEMENT
-A one-step in-app modal used to communicate important updates, product changes, promotions, or timely
-information. Best for introducing new features while users are already in the product — instant engagement
-without the friction of email.
-
-**When to use:**
-- New feature releases
-- Promotions or campaigns
-- Policy updates
-- Maintenance notices (non-critical)
-- Encouraging exploration of underutilized features
-
-**Key characteristics:**
-- Always single-step. If user requests multiple steps → suggest Walkthrough.
-- Shows "Announcement" label at top
-- Has both Secondary and Primary buttons
-- Focused on value and benefits, not instructions
-- Should generate excitement and curiosity
-
-**Copy length:** 1 paragraph. Punchy, benefit-led. No walls of text.
-
----
-
 ## ALERT
 A high-priority, interruptive in-app guide used to immediately notify users of critical information or
-required actions. More urgent than an announcement — often demands acknowledgment before the user can proceed.
+required actions. More urgent than most guides — often demands acknowledgment before the user can proceed.
 
 **When to use:**
 - Critical system events (outages, data loss risk)
@@ -145,7 +122,6 @@ expand usage or upgrade. A specialized promotion with a revenue focus.
 | Guide Type        | Max Copy Length                          |
 |-------------------|------------------------------------------|
 | Walkthrough step  | 2–4 sentences per step                   |
-| announcement      | 1 paragraph (4 lines max)                |
 | Alert             | 1–3 sentences                            |
 | Poll              | 1 question per step; options as labels   |
 | Promotion         | Headline + 1–2 sentences                 |
@@ -162,10 +138,10 @@ Use this when the user isn't sure which type to recommend:
 | User goal | Recommended type |
 |---|---|
 | Onboard new users step by step | Walkthrough |
-| Announce a new feature | announcement |
+| Announce a new feature | Promotion |
 | Notify of urgent system issue | Alert |
 | Collect in-product feedback | Poll |
 | Promote an event or campaign | Promotion |
 | Encourage a plan upgrade | Cross-sell/Upsell |
 | Provide contextual UI hint | Tooltip (via Walkthrough step) |
-| Non-blocking persistent notice | Banner (via Alert or announcement) |
+| Non-blocking persistent notice | Banner (via Alert) |
