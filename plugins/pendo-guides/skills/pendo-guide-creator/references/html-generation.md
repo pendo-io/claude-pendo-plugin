@@ -42,6 +42,7 @@ Apply these writing rules universally:
 | Tooltip         | ~2 lines                            |
 | Lightbox/Modal  | 1 paragraph or 4 lines; use bullets |
 | Banner          | 1–2 sentences                       |
+| Announcement    | 1 paragraph; generate excitement    |
 | Poll            | 1 concise question per step         |
 
 ---
@@ -706,6 +707,6 @@ Examples of unorthodox but totally valid requests:
 - Use semantic HTML — `<input>`, `<textarea>`, `<select>`, `<ul>`, `<canvas>`, `<details>`, etc. as needed.
 - All interactivity lives in the same `<script>` block. No external dependencies unless the user asks for them.
 - Maintain copy and button text guidelines even in rich layouts.
-- If a creative request conflicts with a guide type rule (e.g. an Alert with several paragraphs), briefly note it
+- If a creative request conflicts with a guide type rule (e.g. multi-step Announcement), briefly note it
   and suggest a path forward — but if the user wants to break convention anyway, go with it without friction.
 - Match the visual ambition of the request: a polished checklist, not a bolted-on afterthought.
