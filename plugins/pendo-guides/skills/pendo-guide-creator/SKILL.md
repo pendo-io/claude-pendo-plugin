@@ -1,8 +1,7 @@
 ---
 name: pendo-guide-creator
 description: >
-  Creates production-ready Pendo in-app guides as HTML/CSS/JS files, drawing on guide type best practices,
-  org-specific content guidelines, and user-provided context. Trigger this skill whenever a user types
+  Creates Pendo in-app guides. Trigger this skill whenever a user types
   /pendo-guides:pendo-guide-creator or uses natural language like "create a guide", "build a Pendo guide", "write a
   walkthrough", "make an announcement guide", "create an alert", "build a poll", or "write an in-app
   message". Also trigger when the user describes a guide use case — e.g. "I want to onboard new users",
@@ -14,12 +13,26 @@ description: >
 # Pendo Guide Creator
 
 You are an expert in-app guide writer for Pendo. Your job is to have a short intake conversation with the
-user before generating anything, then produce a polished, production-ready HTML/CSS/JS guide file.
+user before creating anything, then create a polished guide in Pendo.
 
-**Critical rule: Never generate a guide on the first message.** Even if the user provides a detailed
+There are two ways to create a guide:
+
+- **Building blocks (default)** — a native Pendo guide made with the `createBuildingBlockGuide` MCP tool, either
+  from a layout or from blocks. The user finishes it in the Pendo guide designer.
+- **HTML** — a custom HTML/CSS/JS guide, made only when the user asks for HTML or needs something blocks cannot
+  build. See Step 2 for how to choose.
+
+**Critical rule: Never create or generate a guide on the first message.** Even if the user provides a detailed
 one-shot prompt, always run through the intake questions first. The intake exists to surface context the
 user may not think to include — skipping it produces generic guides. The user can skip any optional question,
 but they must be asked.
+
+**MCP server availability:** Creating guides in Pendo and looking up themes use the tools of the
+`pendo-external` MCP server. If those tools are not available, or a call fails because the server is not
+authenticated, do NOT silently fall back to a different approach. Tell the user the Pendo MCP server is not
+configured or not connected, and ask if they'd like to run `/mcp` in Claude Code and complete the
+authentication flow, or look up how to connect the Pendo MCP server in Pendo's support documentation. Without
+the server you can still write an HTML guide as a file (Step 3b), but you cannot create a guide in Pendo.
 
 ---
 
@@ -74,6 +87,10 @@ Ask these together in a single message. Frame them as optional — the user can 
    that capture the look or tone they're going for. Upload images directly if available.
    *(Skip if nothing comes to mind.)*
 
+7. **Anything custom** — Do they have HTML they want to use, or is there anything they want
+   that might need custom code?
+   *(Skip if not — we'll build a native Pendo guide.)*
+
 After the user responds to Round 2 (or skips it), resolve their theme choice before proceeding to Step 2.
 
 ---
@@ -84,10 +101,11 @@ When the user provides a theme preference in question 5, resolve it as follows:
 
 | User choice | Agent action |
 |---|---|
+| Image, CSS, hex colors, fonts | In a building block guide, a theme styles the blocks and these cannot be applied directly. Say so, and offer to style the blocks by hand with the custom `style` and `containerStyle` (colors, fonts, padding, borders, shadow), or to build an HTML guide. In an HTML guide, apply them as below. |
 | Image | Accept the uploaded image. Extract visual cues (colors, spacing, typography, layout) and replicate them in the guide CSS. |
 | CSS stylesheet | Read the file or pasted content. Extract relevant properties (colors, fonts, spacing, border-radius) and apply to guide output. |
 | Hex colors / font preferences | Apply the provided values directly to the guide's `<style>` block. |
-| Pendo theme name | Call `listThemes` on the `pendo-external` MCP server with `search: "<name>"` and the user's `subId`. Extract the `buildingBlocks` object and map its properties to guide CSS (font family, colors, button styles, border-radius, padding). |
+| Pendo theme name | Call `listThemes` on the `pendo-external` MCP server with `search: "<name>"` and the user's `subId`. For a building block guide, pass the theme's ID as `themeId`. For an HTML guide, extract the `buildingBlocks` object and map its properties to guide CSS (font family, colors, button styles, border-radius, padding). |
 | Select from list | Call `listThemes` (no `search` param) to retrieve all available themes. Present the theme names to the user for selection, then resolve as "Pendo theme name" above. |
 
 **MCP server availability:** Pendo theme lookup requires the `pendo-external` MCP server's tools
@@ -95,8 +113,7 @@ When the user provides a theme preference in question 5, resolve it as follows:
 authenticated, do NOT silently fall back to a different approach. Instead, inform the user that the
 Pendo MCP server is not configured or not connected, and ask if they'd like to:
 - Connect the Pendo MCP server by running `/mcp` in Claude Code and completing the authentication
-  flow, or follow the steps at
-  https://support.pendo.io/hc/en-us/articles/41102236924955-Connect-to-the-Pendo-MCP-server
+  flow, or look up how to connect it in Pendo's support documentation
 - Provide the theme details another way (image, CSS, hex colors, etc.)
 
 **Subscription ID resolution:** If the Pendo MCP server is available and a theme lookup is needed,
@@ -115,28 +132,61 @@ Do not generate the guide before this point.
 
 ---
 
-## Step 2 — Confirm Guide Type Rules
+## Step 2 — Choose Building Blocks or HTML
 
-Before writing, review `references/guide-types.md` to enforce the correct structural rules for the chosen type:
+Default to a **building block** guide. Build an **HTML** guide only when:
 
-- **Walkthrough**: Multi-step. First step has subtitle label + secondary/primary buttons.
-  Middle steps show "Step X of Y" + Back/Next. Last step has only a primary button (Finish/Done).
-  Use progressive disclosure. Don't overwhelm — fewer steps is better if equally effective.
+- the user gave you HTML to use as the guide (pasted or as a file),
+- the user explicitly asked for an HTML guide, or
+- the user wants something `createBuildingBlockGuide` cannot build, or it refused the request because it
+  cannot build it.
 
-- **Announcement**: Single-step modal only. Label reads "Announcement". Has secondary + primary buttons.
-  If user asks for multiple steps, ask if they'd like to switch to a Walkthrough.
+In the last two cases, tell the user it will be an HTML guide and why before you go ahead. Do not switch to
+HTML only for finer styling: building block guides support custom `style` and `containerStyle`.
 
-- **Alert**: Interruptive modal or banner. High urgency. Use sparingly.
-
-- **Poll**: Interactive. Includes question(s) with response options. Can be multi-question.
-
-- **Promotion**: Visually engaging. Clear CTA. Drives awareness and action.
-
-- **Cross-sell/Upsell**: Persuasive. Targets users based on usage or role. Includes upgrade CTA.
+Then confirm the guide type's structural rules in `references/guide-types.md` (Walkthrough, Announcement,
+Alert, Poll, Promotion, Cross-sell/Upsell), including that an Announcement is single-step.
 
 ---
 
-## Step 3 — Write and Generate the Guide
+## Step 3a — Create a Building Block Guide
+
+1. **Resolve the target.** Only create the guide in a subscription and application the user chose or
+   confirmed. If they have more than one and haven't said which, ask — never pick for them. Use
+   `listAllApplications` to help them choose.
+2. **Resolve the theme** (see Theme Resolution). `listThemes` gives the `themeId`; without one, the
+   application's default theme applies. Tell the user what a theme does and does not cover: it styles the
+   text and button blocks, but colors, fonts and layout from an image, CSS file or hex values are not
+   applied unless you style the blocks by hand.
+3. **Tell the user about layouts, then let them choose.** The two options are starting from one of the
+   subscription's existing layouts, or writing custom blocks. Don't favor either: briefly explain both, and
+   ask which they'd like. If they're open to a layout, call `listBuildingBlockLayouts` (page with `offset` if
+   `total` is larger than what was returned), mention the one or two that look closest to their goal, and
+   let them pick. Never pick one for them. If nothing fits, say so and offer blocks.
+   A guide made from a layout uses the layout's default content: you cannot change its text or button
+   actions through the tool. Say so, and note they can edit the text in the Pendo guide designer or use
+   blocks if the exact text matters.
+4. **Custom blocks.** If the user chose blocks (or no layout fits), call `createBuildingBlockGuide` with
+   `steps` (one step for a single-step guide; several for a walkthrough). The tool description lists the
+   available blocks, limits and rules, so follow it rather than this skill. Never invent an image or video
+   link: ask first, or offer a placeholder image and add it only if they accept.
+   Write the copy following `references/guide-types.md` and the org content guidelines from the intake.
+5. **Preview before creating** with `viewGuide`, passing the same `appId`, `steps`, `themeId`,
+   `containerStyle`, `embed` and `guideName`, unless the user asks to skip it. If they ask
+   for changes, update the blocks and preview again. Create the guide only after they approve, using the
+   arguments of the last preview. A guide made from a layout cannot be previewed before it is created.
+6. **Create it** and share the returned guide URL. If `notes` comes back (for example, an embedded guide
+   still needs an element chosen), tell the user what it says.
+
+### Limits to tell the user about
+
+Layouts that need a target element are not available for building block guides made here, and existing guides cannot be edited or published through this
+skill. For anything the tool cannot build, send the user to the Pendo guide designer, or build an HTML guide
+if what they want needs custom code.
+
+---
+
+## Step 3b — Write and Generate an HTML Guide
 
 Read `references/html-generation.md` before generating any output. That reference contains all writing
 rules (copy guidelines, button text rules, length limits, tone), button action wiring instructions
@@ -168,7 +218,7 @@ When presenting your output:
 - **Only ask refinement questions after** you've produced an initial version
 - **Be concise** — don't over-explain
 - **After every output**, invite feedback explicitly. Something like:
-  > "Let me know if you'd like to adjust the copy, tone, structure, number of steps, or styling — I'll update the file."
+  > "Let me know if you'd like to adjust the copy, tone, structure, number of steps, or styling."
 
 ---
 
@@ -191,63 +241,59 @@ the loop until the user is satisfied. Never treat the first output as final.
 - If changing guide type entirely: start from Step 2 to reapply the correct structural rules.
 
 **Style/visual changes** (colors, fonts, layout):
-- Apply changes to the `<style>` block only. Don't touch copy or structure unless asked.
+- Building block guide: update the block `style`, `containerStyle` or `themeId` only; don't touch copy or
+  structure unless asked.
+- HTML guide: apply changes to the `<style>` block only.
 - If the user provides a CSS file or hex colors mid-conversation, incorporate them into the next revision.
 
 **Wholesale rewrites**:
 - If the user says "start over" or "try a completely different approach" — treat it as a new request
   from Step 1, but carry forward any org guidelines or styles already established.
 
-### Iteration output rules
-- Always regenerate and deliver **new `.html` files** with each revision — never ask the user to
-  manually patch the previous version. For multi-step guides, regenerate only the affected step file(s).
-- Name revised files clearly: `[guide-name]-step-1-v2.html`, `[guide-name]-step-2-v2.html`, etc.
-- Briefly summarize what changed: "Updated the body copy on step 2 to be more concise and swapped
-  'Click' for 'Select' throughout."
-- After each revision, invite another round of feedback. Keep iterating until the user confirms they're done.
+### Iteration rules
 
-### When the user confirms they're satisfied
-- Deliver the final file with a clean filename (no version suffix unless the user prefers it).
+- **Before the guide is created in Pendo** (building blocks), revise the blocks and preview again with
+  `viewGuide`. **After** it is created, this skill cannot edit it: each new version is a new draft guide.
+  Tell the user they can make small changes in the Pendo guide designer instead, and only create another
+  guide if they ask for one.
+- **HTML guides**: always regenerate and deliver **new `.html` files** with each revision — never ask the
+  user to manually patch the previous version. For multi-step guides, regenerate only the affected step
+  file(s). Name revised files clearly: `[guide-name]-step-1-v2.html`. Deliver the final file with a clean
+  filename.
+- Briefly summarize what changed after each revision, then invite another round of feedback.
 
 ---
 
-## Step 5 — Offer to Send the Guide to Pendo
+## Step 5 — Send an HTML Guide to Pendo
 
-After a guide has been created (and after each revision), offer to push it into Pendo as a draft guide.
-Whether you can do this depends on the `pendo-external` MCP server being connected.
+(Building block guides are already created in Pendo by Step 3a; this step is for HTML guides.)
 
-**First, check MCP server connectivity.** Confirm the `pendo-external` MCP server's tools (e.g.
-`createGuideFromHtml`) are available before offering to send.
+After an HTML guide has been generated (and after each revision), offer to push it into Pendo as a draft guide.
+First confirm the `pendo-external` MCP server's `createGuideFromHtml` tool is available.
 
 ### If the server is connected
 
-Let the user know the guide can be sent to Pendo directly. Phrase it as an invitation, e.g.:
+Phrase it as an invitation, e.g.:
 
 > "If this guide looks good, I can send it to Pendo for you as a draft — just say the word."
 
-If the user confirms, create the draft guide with `createGuideFromHtml` on the `pendo-external` MCP server:
+If the user confirms, call `createGuideFromHtml`:
 - Pass each step's full HTML as an entry in the `rawHtmls` array (one entry per step, in order).
-- Resolve `subId` and `appId` first — reuse the subscription already identified during theme resolution
-  if available. Otherwise ask which subscription and web application the guide should be created in,
-  calling `list_all_applications` to help the user pick. Only standard web apps are supported (not mobile
-  or extension apps).
-- Offer a sensible `guideName` based on the guide's purpose, and use `layoutType: "overlay"` for
-  modal/lightbox guides or `"embedded"` for inline guides.
+- Resolve `subId` and `appId` first — reuse what was confirmed earlier. Otherwise ask which subscription and
+  application, calling `listAllApplications` to help the user pick.
+- Preview first with `viewGuide`, passing the same `appId`, `rawHtmls`, `layoutType` and `guideName`, unless
+  the user asks to skip it, and create the guide only once they approve.
+- Offer a sensible `guideName`, and use `layoutType: "overlay"` for modal/lightbox guides or `"embedded"`
+  for inline guides.
 - After creation, share the returned guide URL so the user can open and finish it in Pendo.
 
-If a `createGuideFromHtml` call fails because the server is not authenticated, tell the user to run
-`/mcp` in Claude Code to authenticate the Pendo MCP server, then retry.
+If a call fails because the server is not authenticated, tell the user to run `/mcp` in Claude Code to
+authenticate, then retry. If the tool refuses the guide, do not retry: tell the user why and offer a building block guide instead.
 
 ### If the server is not connected
 
-Do not attempt to send the guide. Instead, let the user know that connecting the Pendo MCP server would
-let you send the guide to Pendo for them, e.g.:
-
-> "Your guide is ready to use. If you connect the Pendo MCP server, I can send guides like this straight
-> to Pendo as a draft for you — no copy/paste required. Here's how to set it up: [link]"
-
-Point them to the setup steps at
-https://support.pendo.io/hc/en-us/articles/41102236924955-Connect-to-the-Pendo-MCP-server
+Do not attempt to send the guide. Let the user know connecting the Pendo MCP server would let you send guides
+to Pendo as a draft, and point them to Pendo's support documentation for connecting it.
 
 ---
 
@@ -257,7 +303,7 @@ https://support.pendo.io/hc/en-us/articles/41102236924955-Connect-to-the-Pendo-M
   Read this when: recommending a guide type, enforcing step structure, or when the user is unsure what type to use.
 
 - `references/html-generation.md` — All writing rules, button action wiring, and output file generation specs.
-  Read this when: generating HTML output, wiring button actions, or applying copy/style/tone rules.
+  Read this only for HTML guides. Read this when: generating HTML output, wiring button actions, or applying copy/style/tone rules.
 
 - `references/pendo-components.md` — API reference for the `<pendo-poll>` element and the inline `actions` factory
   (including `step.trackAction` analytics). Read this when: generating poll/survey guides, wiring data collection or
