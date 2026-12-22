@@ -18,7 +18,7 @@ description: >-
 allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
-<!-- Generated from pendo-io/pendo-sdk skills/setup/setup-mcp-agent-analytics at v0.24.0. Edit it there; this copy is replaced at the next mirror. -->
+<!-- Generated from pendo-io/pendo-sdk skills/setup/setup-mcp-agent-analytics at v0.25.0. Edit it there; this copy is replaced at the next mirror. -->
 
 # Set up Pendo MCP Analytics
 
@@ -162,27 +162,42 @@ Rules that matter:
   surface as separate agents in Pendo. Either order works; the pipeline is
   shared, and MCP events keep the wrapper's own agent id. Reusing one agent
   id triggers an SDK warning. One process has one pipeline, so one API key,
-  endpoint and `redact` setting for everything in it, MCP events included,
-  fixed by whichever call builds it: a later `init()` cannot change them
-  and names the ones it was passed in one warning. So when `redact` or
-  custom batching is wanted, call `init()` first; the wrapper then needs
-  only `server` and its own `agent_id`, and constructing it logs
-  `pendo_sdk.init() has already been called. Ignoring duplicate
-  initialization.` once, which is expected (the wrapper joined the
-  pipeline). This skill wires the MCP server only: the regular agent's own
-  wiring (identity, turns) is setup-agent-analytics' job.
-- **Advanced: customizing redact / batch_size / flush_interval_ms.**
-  `PendoMCPServer` has no parameter for `redact`, `batch_size` or
+  endpoint and set of `redaction_rules` for everything in it, MCP events
+  included, fixed by whichever call builds it: a later `init()` cannot
+  change the key or endpoint and names the ones it was passed in one
+  warning, and its `redaction_rules` apply only when the pipeline has none.
+  So when redaction rules or custom batching are wanted, call `init()`
+  first; the wrapper then needs only `server` and its own `agent_id`, and
+  constructing it logs `pendo_sdk.init() has already been called. Ignoring
+  duplicate initialization.` once, which is expected (the wrapper joined
+  the pipeline). This skill wires the MCP server only: the regular agent's
+  own wiring (identity, turns) is setup-agent-analytics' job.
+- **Redaction: local rules, plus the classes enabled in Pendo.** To redact
+  the customer's own identifiers, pass
+  `redaction_rules=[RedactionRule("account", r"ACCT-[0-9]{6}")]` (`from
+  pendo_sdk import RedactionRule`; Python `re` syntax, at most 20 rules, one
+  capture group at most) straight to `PendoMCPServer(...)`; it forwards them
+  to `init()`. With `tracer_provider=` pass them to `PendoSpanExporter(...)`
+  instead. A bad rule raises `RedactionRuleError` at startup. The redaction
+  classes (emails, cards, SSNs, IPs, dates, …) come from the agent's settings
+  in Pendo and need no code. They arrive with the SDK's first settings fetch,
+  so the first calls of a process (a stdio server started per session, a
+  serverless invocation) can go out without them: a value that must never
+  leave the process needs a local rule. Do **not** add `redact=True`: it is
+  deprecated and warns.
+- **Advanced: customizing batch_size / flush_interval_ms.**
+  `PendoMCPServer` has no parameter for `batch_size` or
   `flush_interval_ms`. To set them on an MCP-only server, call
-  `pendo_sdk.init(api_key=..., agent_id=..., redact=True, auto_patch=False,
-  ...)` yourself **before** constructing `PendoMCPServer` with the *same*
-  `agent_id`: the wrapper then joins that pipeline and its settings apply.
-  The order matters (an `init()` after the wrapper cannot change these
-  settings), and so does `auto_patch=False` (without it you break the
-  MCP-only contract). The SDK then logs two warnings: that `init()` has
-  already been called (the wrapper's own call, ignored), and that the agent
-  id is used by both `init()` and `PendoMCPServer`. On an MCP-only server,
-  where `init()` is there only to carry these settings, both are expected.
+  `pendo_sdk.init(api_key=..., agent_id=..., batch_size=...,
+  auto_patch=False, ...)` yourself **before** constructing `PendoMCPServer`
+  with the *same* `agent_id`: the wrapper then joins that pipeline and its
+  settings apply. The order matters (an `init()` after the wrapper cannot
+  change these settings), and so does `auto_patch=False` (without it you
+  break the MCP-only contract). The SDK then logs two warnings: that
+  `init()` has already been called (the wrapper's own call, ignored), and
+  that the agent id is used by both `init()` and `PendoMCPServer`. On an
+  MCP-only server, where `init()` is there only to carry these settings,
+  both are expected.
 - **Message content: a Pendo setting, plus a local off switch.** Whether
   message text is kept is the agent's "Collect message content" setting in
   Pendo. The SDK fetches it in the background and, when it is off, sends text
@@ -259,9 +274,14 @@ Rules that matter:
    network call.
 4. **Latency expectations**: export-200 ≠ visible in the UI. Raw storage in
    minutes; hourly expansion ~8 min past the hour; AA aggregations after
-   that. Budget **about an hour** end to end. Redaction is applied
-   server-side per the AA agent's config — stored content may show
-   `[city_1]`-style tokens; that's correct behavior, not data loss.
+   that. Budget **about an hour** end to end. Pendo also redacts
+   server-side per the AA agent's config, so stored content may show
+   `[city_1]`-style tokens. The SDK redacts in-process too: the classes
+   enabled for the agent in Pendo, plus any `redaction_rules`. So tool
+   arguments, tool output, error messages and `eventProperties` may show
+   `[EMAIL_REDACTED]`/`[DATE_REDACTED]`-style tokens. Both are correct
+   behavior, not data loss; to keep a value, turn its class off in the agent's
+   settings in Pendo.
 
 ---
 
@@ -294,7 +314,8 @@ initMcp({
   // endpoint: "<non-prod base URL>",
   // visitorId: (ctx) => ctx?.requestInfo?.headers?.["x-user-id"] ?? null,
   // accountId: "static-account",
-  // redact: true, batchSize: 512, flushIntervalMs: 2000,
+  // redactionRules: [{ label: "account", pattern: "ACCT-[0-9]{6}" }],
+  // batchSize: 512, flushIntervalMs: 2000,
 });
 
 server.registerTool(/* ... */);   // before or after initMcp — both fine
@@ -313,6 +334,19 @@ Rules that matter:
   same process): call both `initMcp()` and `init()` with **different
   agentIds** — they must surface as separate agents in Pendo. Either order
   works; the pipeline is shared. Reusing one agentId triggers an SDK warning.
+- **Redaction: local rules, plus the classes enabled in Pendo.** To redact
+  the customer's own identifiers, pass
+  `redactionRules: [{ label: "account", pattern: "ACCT-[0-9]{6}" }]`
+  (JavaScript `RegExp` syntax, at most 20 rules, one capture group at most)
+  to `initMcp()`. When the host owns the tracer provider, put them on
+  `new PendoSpanExporter({...})` instead: `PendoMCPServer` throws when it is
+  given both `tracerProvider` and `redactionRules`. A bad rule throws
+  `RedactionRuleError` at startup. The redaction classes (emails, cards, SSNs,
+  IPs, dates, …) come from the agent's settings in Pendo and need no code.
+  They arrive with the SDK's first settings fetch, so the first calls of a
+  process (a stdio server started per session, a serverless invocation) can
+  go out without them: a value that must never leave the process needs a
+  local rule. Do **not** add `redact: true`: it is deprecated and warns.
 - **stdio transport**: stdout is the JSON-RPC channel. The SDK (>= 0.11.0)
   logs only to stderr; the server's own code must use `console.error`, never
   `console.log`. Older SDKs log to stdout: upgrade rather than redirect.
@@ -378,9 +412,14 @@ Rules that matter:
    events. See its `README.md`.
 4. **Latency expectations**: export-200 ≠ visible in the UI. Raw storage in
    minutes; hourly expansion ~8 min past the hour; AA aggregations after
-   that. Budget **about an hour** end to end. Redaction is applied
-   server-side per the AA agent's config — stored content may show
-   `[city_1]`-style tokens; that's correct behavior, not data loss.
+   that. Budget **about an hour** end to end. Pendo also redacts
+   server-side per the AA agent's config, so stored content may show
+   `[city_1]`-style tokens. The SDK redacts in-process too: the classes
+   enabled for the agent in Pendo, plus any `redactionRules`. So tool
+   arguments, tool output, error messages and `eventProperties` may show
+   `[EMAIL_REDACTED]`/`[DATE_REDACTED]`-style tokens. Both are correct
+   behavior, not data loss; to keep a value, turn its class off in the agent's
+   settings in Pendo.
 
 ---
 
@@ -471,7 +510,7 @@ with a one-time warning.
 **Conversation grouping.** Tool calls group into conversations by the MCP
 session ID (Streamable HTTP/SSE). For stdio or in-process transports, which
 have no session ID, the SDK falls back to one conversation per server run
-and logs one deprecation warning (`falling back to a fixed per-process
+and logs one warning (`falling back to a fixed per-process
 conversation id`). `gosdk.WithRequireConversationID()` turns the fallback
 off: a call with no session ID is then not recorded, and `WithOnEmit`
 receives a `pendo.MissingConversationIDError`.
@@ -494,6 +533,25 @@ hook's latency lands on the tool call.
 **Custom event properties** (only when asked):
 `gosdk.WithEventPropertiesFunc(fn)` on `gosdk.Instrument`. See
 [Custom event properties on tool calls](#custom-event-properties-on-tool-calls).
+
+**Redaction: local rules, plus the classes enabled in Pendo.** To redact the
+customer's own identifiers, compile rules once and pass them to the adapter
+(core: `Config.Redaction`; RE2 syntax, at most 20 rules):
+
+```go
+redaction := pendo.MustCompileRedaction(
+	pendo.RedactionRule{Label: "account", Pattern: `ACCT-[0-9]{6}`}, // → [ACCOUNT_REDACTED]
+)
+gosdk.Instrument(s, appID, agentID, gosdk.WithRedaction(redaction))
+```
+
+`pendo.CompileRedaction` returns a `*pendo.RedactionRuleError` instead of
+panicking. The redaction classes (emails, cards,
+SSNs, IPs, dates, …) come from the agent's settings in Pendo and need no code.
+They arrive with the client's first settings fetch, so the first calls of a
+process (a stdio server started per session, a serverless invocation) can go
+out without them: a value that must never leave the process needs a local
+rule.
 
 ### Custom integrations (no MCP framework)
 
@@ -655,6 +713,8 @@ pendo.agent-id=<AA agent id>
 # pendo.endpoint=<non-prod base URL>
 # pendo.visitor-id=static-visitor
 # pendo.account-id=static-account
+# pendo.redaction.rules[0].label=account
+# pendo.redaction.rules[0].pattern=ACCT-[0-9]{6}
 ```
 
 or with the environment variables Spring binds to the same properties:
@@ -704,7 +764,8 @@ PendoMcpServer pendo = PendoMcpServer.create(PendoConfig.builder()
         // .endpoint("<non-prod base URL>")
         // .visitorId("static-visitor").accountId("static-account")
         // .visitorIdResolver(ctx -> (String) ctx.transportAttribute("user-id"))
-        // .redact(true).requireConversationId(true).onDeliveryFailure(f -> ...)
+        // .addRedactionRule(RedactionRule.of("account", "ACCT-[0-9]{6}"))   // io.pendo.sdk.RedactionRule
+        // .requireConversationId(true).onDeliveryFailure(f -> ...)
         .build());
 
 McpSyncServer server = McpServer.sync(transportProvider)
@@ -749,6 +810,19 @@ your own.
   build the test's server from the unwrapped specifications.
 - **MCP-only.** Only wrapped tools are instrumented; nothing patches LLM
   client libraries.
+- **Redaction: local rules, plus the classes enabled in Pendo.** To redact
+  the customer's own identifiers, add rules to the builder:
+  `.addRedactionRule(RedactionRule.of("account", "ACCT-[0-9]{6}"))`
+  (`io.pendo.sdk.RedactionRule`; `java.util.regex` syntax, at most 20 rules,
+  one capture group at most), or with the starter the properties
+  `pendo.redaction.rules[0].label` / `pendo.redaction.rules[0].pattern`. A bad
+  rule fails startup with `RedactionRuleException`. The redaction classes
+  (emails, cards, SSNs, IPs, dates, …) come from the agent's settings in Pendo
+  and need no code. They arrive with the SDK's first settings fetch, so the
+  first calls of a process (a stdio server started per session, a serverless
+  invocation) can go out without them: a value that must never leave the
+  process needs a local rule. Do **not** add `.redact(true)`: it is deprecated
+  (and fails a `-Werror` build that has deprecation lint on).
 - **Message content is a Pendo setting, plus a local off switch.** Whether
   message text is collected is the agent's "Collect message content" setting
   in Pendo. The SDK fetches it in the background and withholds text itself
@@ -779,7 +853,7 @@ your own.
   [Custom event properties on tool calls](#custom-event-properties-on-tool-calls).
 - **Conversation id = MCP session id.** No session id (stdio, or a client
   that sends none) → the call is recorded with an empty conversation id plus
-  a one-time deprecation warning (`recorded without a conversationId`);
+  a one-time warning (`recorded without a conversationId`);
   `.requireConversationId(true)` skips such calls instead. No fallback id is
   generated.
 - **Shutdown:** nothing to register. A JVM hook drains for up to 10 s (SIGTERM
@@ -894,7 +968,8 @@ optionally `PENDO_ENDPOINT`, `PENDO_VISITOR_ID`, `PENDO_ACCOUNT_ID`,
     // options.VisitorId = "static-visitor"; options.AccountId = "static-account";
     // options.VisitorIdResolver = context => context.Services?.GetService<IHttpContextAccessor>()?.HttpContext?.User.Identity?.Name;
     // options.CallerAgentResolver = context => context.Services?.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Headers.UserAgent.ToString();
-    // options.Redact = true; options.RequireConversationId = true;
+    // options.RedactionRules = [new RedactionRule("account", @"ACCT-[0-9]{6}")];
+    // options.RequireConversationId = true;
 })
 ```
 
@@ -946,6 +1021,17 @@ Rules that matter:
   `options.EventPropertiesResolver`. See
   [Custom event properties on tool calls](#custom-event-properties-on-tool-calls).
 - **MCP-only.** Nothing patches LLM client libraries.
+- **Redaction: local rules, plus the classes enabled in Pendo.** To redact
+  the customer's own identifiers, set
+  `options.RedactionRules = [new RedactionRule("account", @"ACCT-[0-9]{6}")]`
+  (.NET regex syntax, at most 20 rules, one capture group at most). A bad rule
+  fails construction with `RedactionRuleException`. The redaction classes
+  (emails, cards, SSNs, IPs, dates, …) come from the agent's settings in Pendo
+  and need no code. They arrive with the SDK's first settings fetch, so the
+  first calls of a process (a stdio server started per session, a serverless
+  invocation) can go out without them: a value that must never leave the
+  process needs a local rule. Do **not** set `options.Redact = true`: it is
+  deprecated (`[Obsolete]`, `PENDO001`).
 - **Message content is a Pendo setting, plus a local off switch.** Whether
   message text is collected is the agent's "Collect message content" setting
   in Pendo. The SDK fetches it in the background and withholds text itself
@@ -997,6 +1083,7 @@ Rules that matter:
 | Check | What to look for |
 |-------|-------------------|
 | Restore can't find `Pendo.AgentAnalytics.Mcp` | the JFrog NuGet source was not passed (`--source` on the install, or add it with `dotnet nuget add source`; check `dotnet nuget list source`), or the pinned version is a pre-release and `--prerelease` was not passed. |
+| Restore fails with `NU1605` (package downgrade) naming `System.Text.Json` | A `net8.0` project references `System.Text.Json` itself, below the version the package requires for a security fix: raise that reference to the version the error names (10.0.16 or later). |
 | `disabled: no API key …` warning at startup | `PENDO_API_KEY` / `PENDO_AGENT_ID` unset (or `ApiKey` / `AgentId` in code); the SDK stays disabled. |
 | `ArgumentException` at startup | A present value is invalid: whitespace in the key or agent id, or `PENDO_ENDPOINT` not an `http(s)` URL. |
 | Nothing recorded and no warning | `PENDO_DISABLED` is `true` or `1`, or `Disabled = true` in code. |
@@ -1051,10 +1138,11 @@ Rules that hold in all five:
   call without properties (never trimmed) and warns once per kind.
 - **Strings are blanked while message content is withheld** (the agent's
   setting is off in Pendo, or the local switch is on): every string value
-  arrives as `""`; numbers and booleans are kept. Send an id that must
-  survive as a number. Where the SDK's `redact` option is on, the strings
-  are redacted like any other content, so a ten-digit id sent as a string
-  can be replaced as a phone number. Never put message text in them.
+  arrives as `""`; numbers and booleans are kept. Strings are also redacted
+  like any other content, by the redaction classes enabled for the agent in
+  Pendo and by any local rules, so an id sent as a string that looks like a
+  date, an amount or `NN-NNNNNNN` can arrive as a token. Send an id that
+  must survive as a number. Never put message text in them.
 - **Python and TypeScript:** once the function is registered it is the only
   source of `eventProperties` for the server's events; values set through
   `set_identity(event_properties=...)` / `setIdentity({ eventProperties })`
@@ -1079,6 +1167,15 @@ Across all five SDKs, tool calls are intercepted and recorded:
   `tool_response` / `agent_response` events. Handler behavior is untouched.
 - Every SDK also advertises a virtual `get_additional_tools` tool that
   records capability gaps as `missing_capability` events.
+- **Redaction happens in-process too.** Before an event leaves the process,
+  every SDK redacts it with the redaction classes enabled for the agent in
+  Pendo, plus any local rules the user passed. So prompts, replies, tool
+  arguments, tool output, error messages and `eventProperties` can show
+  `[EMAIL_REDACTED]`/`[DATE_REDACTED]`-style tokens, on top of the
+  server-side tokens (`[city_1]`). That is correct behavior, not data loss; to
+  keep a value, turn its class off in the agent's settings in Pendo. The
+  classes arrive with the SDK's first settings fetch, so the first calls of a
+  process can go out without them; local rules always apply.
 
 Where the hook sits differs. Python, TypeScript, Go and .NET wrap the
 request-handler layer (.NET through the server's request filters), so tools registered after the wrapper is constructed

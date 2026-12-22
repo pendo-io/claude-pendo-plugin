@@ -12,7 +12,7 @@ description: >-
 allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
-<!-- Generated from pendo-io/pendo-sdk skills/setup/setup-agent-analytics at v0.24.0. Edit it there; this copy is replaced at the next mirror. -->
+<!-- Generated from pendo-io/pendo-sdk skills/setup/setup-agent-analytics at v0.25.0. Edit it there; this copy is replaced at the next mirror. -->
 
 You are setting up Pendo agent analytics for this codebase. There are **four instrumentation paths** and your first job is to route to the right one. Only after the path is chosen do you scan for agents and wire up tracking.
 
@@ -212,6 +212,10 @@ All four paths send the same event model to Pendo. Before you start, understand 
 Every optional field: **wire to real value or omit** — never hardcode a placeholder.
 
 **Message content (paths A/B):** whether message text is collected is the agent's "Collect message content" setting in Pendo. The SDK fetches it in the background and withholds text itself when it is off, so there is nothing to wire by default. A user who must guarantee that no text leaves the process (before the first fetch, on a failed fetch, or after someone turns the setting back on) can turn on the local off switch: `withhold_message_content=True` in Python or `withholdMessageContent: true` in TypeScript, on `init()` or on a `PendoSpanExporter` the host installs itself, or `PENDO_WITHHOLD_MESSAGE_CONTENT=true`. It withholds from the first event, the SDK then never fetches the setting, and it can never turn collection on; add it only when asked. A user who wants to drop specific events can add the SDK's pre-send hook (`before_send` in Python, `beforeSend` in TypeScript, on `init()` or on a `PendoSpanExporter` the host installs itself); don't add it by default. It fails closed (a throwing or slow hook drops the event).
+
+**Redaction (paths A/B):** the SDK also redacts in-process before an event leaves: the redaction classes enabled for the agent in Pendo (emails, cards, SSNs, dates, …) apply to prompts, replies and tool input and output with no code, so stored text can show `[EMAIL_REDACTED]`-style tokens; to keep a value, turn its class off in the agent's settings. For the user's own identifiers, add local rules (`redaction_rules=[RedactionRule("account", r"ACCT-[0-9]{6}")]` in Python, `redactionRules: [{ label: "account", pattern: "ACCT-[0-9]{6}" }]` in TypeScript, on `init()`); add them only when asked, and never the deprecated `redact` option. The classes arrive with the SDK's first settings fetch, so the first events of a process (a cold start, a serverless invocation) can go out without them, while local rules always apply: a value that must never leave the process needs a local rule. Tell the user this when they are counting on the classes for a specific value.
+
+**Reasoning summary and stop reason (paths A/B):** when the provider's response includes them (Anthropic thinking blocks, OpenAI Responses reasoning summaries, Gemini thought parts; OpenAI Chat Completions returns no summary), the SDK also records the model's reasoning summary and its stop reason on that LLM call, with nothing to wire. The summary is message text: the "Collect message content" setting, the local off switch and redaction all apply to it. The stop reason is a status value and is kept.
 
 ---
 
