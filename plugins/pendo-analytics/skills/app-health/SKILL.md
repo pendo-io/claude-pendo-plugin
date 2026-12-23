@@ -114,7 +114,7 @@ Generate a single structured report. Derive the trends and the verdict yourself 
 {Any evidence category that was attempted but unavailable — e.g. "No CSAT survey running", "Retention data unavailable".}
 
 ### Recommended Next Steps
-{2-4 concrete actions grounded in the data. Where an in-app action fits, name the Pendo guide type (walkthrough, tooltip, lightbox, banner, Resource Center module) and the target segment — not a vague "add in-app guidance".}
+{2-4 concrete actions grounded in the data. Where an in-app action fits, name the Pendo guide type (walkthrough, tooltip, lightbox, banner, Resource Center module) and the target segment — not a vague "add in-app guidance". Where a multi-step follow-up fits and the subscription has Pendo Orchestrate, name a journey (a sequence of emails and in-app guides) and the target segment.}
 ```
 
 ## Rules
@@ -127,5 +127,5 @@ Generate a single structured report. Derive the trends and the verdict yourself 
 - Run evidence-gathering steps in parallel when possible to save time.
 - If a category returns no results (e.g. no surveys, no frustration data), note it in the Data Gaps section rather than leaving it blank or guessing. A missing category is a finding, not a failure.
 - Derive the trends and the verdict yourself from the gathered data — don't hand back raw numbers without a read on what they mean.
-- Close with next steps that name a concrete Pendo in-app action (guide type + target segment) where one fits.
+- Close with next steps that name a concrete Pendo action: an in-app guide (type + target segment) or, with Orchestrate, a journey (target segment). If you suggest a journey, point to `/pendo-orchestrate:orchestrate-journeys`. If Orchestrate isn't available, don't mention journeys.
 - Keep user-facing responses minimal outside the report — let the report speak for itself.
