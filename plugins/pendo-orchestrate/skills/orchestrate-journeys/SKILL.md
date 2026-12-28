@@ -1,6 +1,6 @@
 ---
 name: orchestrate-journeys
-description: Create, configure, and edit Orchestrate journeys via MCP — audience, schedule, goal, multi-step sequences of email or guide steps, email and guide step content (add, copy, write). Use for welcome or onboarding sequences, re-engagement or win-back, create or update a journey, add a guide to a journey, or prepare to go live. A guide on a journey starts with this skill (placement and saving); write its HTML with the pendo-guide-creator rules. For opens, clicks, journey metrics, reach, outcomes or a journey health check, use the orchestrate-insights skill — not this skill's reference workflow.
+description: Create, configure, and edit Orchestrate journeys via MCP — audience, schedule, goal, multi-step sequences of email or guide steps, email and guide step content (add, copy, write). Use for welcome or onboarding sequences, re-engagement or win-back, create or update a journey, add a guide to a journey, or prepare to go live and check a journey before go-live (can I go live, why won't my draft activate). A guide on a journey starts with this skill (placement and saving); write its HTML with the pendo-guide-creator rules. For opens, clicks, journey metrics, reach, outcomes or a journey health check, use the orchestrate-insights skill — not this skill's reference workflow.
 ---
 # Orchestrate Journeys
 
@@ -20,13 +20,17 @@ with `cloneOrchestrateJourneyGuide` (at create, guide steps go in `templateJson`
 cannot be attached to a journey. If `pendo-guide-creator` also applies, use it only for the HTML rules and skip its
 file output and send steps. Details: `references/content-guide.md`.
 
+**Critical rule — check after every build or edit:** After you build or edit a journey (draft, in review or paused),
+and before you summarize what you changed, call `checkOrchestrateJourneyReadiness` and show what it returns. Details:
+`references/handoff.md`.
+
 ---
 
 ## Capability boundary
 
 **Always UI-only (human or account policy):**
 
-- **Activate** the journey — sending to real people stays a deliberate human step in Orchestrate.
+- **Activate, resume or pause** the journey — sending to real people stays a deliberate human step in Orchestrate.
 - **Account-level delivery windows** — subscription-wide send constraints outside per-journey MCP.
 
 **Everything else:**
@@ -47,9 +51,13 @@ Only report what MCP tools returned in this conversation. Read each tool's descr
 `NotFor` before you call it — that is the source of truth for what is readable and writable, not this skill.
 
 Never say the journey is "ready", "complete", or that a guide "has no content". Get tools do not expose guide HTML
-or conditional-split rules. `getOrchestrateEmail` returns the HTML of a Pendo HTML email (`htmlBody`, may be cut), not
-the content of an integrated or guide-based email; say an email has no content only when it returns
-`unreadableReason` `no_html_content`. Missing fields in a response are not proof something is unset.
+or custom conditional-split rules (a split that uses a saved segment is readable). `getOrchestrateEmail` returns the
+HTML of a Pendo HTML email (`htmlBody`, may be cut), not the content of an integrated or guide-based email; say an
+email has no content only when it returns `unreadableReason` `no_html_content`. Missing fields in a response are not
+proof something is unset.
+
+A go-live verdict comes only from `checkOrchestrateJourneyReadiness`, and even its answer never means "ready": report it
+as returned, including what it says it did not check.
 
 If a write returns `field_not_editable` or `permission_denied`, explain and stop.
 
@@ -104,6 +112,6 @@ request are normal — chain references in order (e.g. configure → content →
 | **Change journey structure** on an existing journey (steps, waits, splits) | Scan your MCP tools for one whose **description** says it can **add, remove, or change journey steps, wait durations, or conditional splits** on an **existing** journey (not create, not email or guide content). Read `WithWorkflow` and `NotFor` on each candidate. If none match: **Capability boundary** above |
 | **Write or update email content** (HTML body; subject and sender use `setOrchestrateEmailDetails`) | `references/content-email.md` |
 | **Write or update guide content** | `references/content-guide.md` |
-| **Go live / activate / what's left before sending** | `references/handoff.md` |
+| **Go live / activate / what's left before sending / why a draft won't activate** | `checkOrchestrateJourneyReadiness` first, then `references/handoff.md` |
 | **Journey performance** (opens, clicks, metrics, who didn't get it, did it work, is it healthy) | Use the `orchestrate-insights` skill (read-only). Resolve `journeyId` via `references/identify-journey.md` if needed. Do not run intake or configuration for reporting-only questions. |
 | Agent anti-patterns, failures, wrong ids | `references/troubleshooting.md` |
