@@ -61,3 +61,5 @@ rejects it (`validation_error`), relay the reason and do not retry.
    `journeyUrl`); do not claim the guide was previewed in the UI unless the user did.
 
 On save failure, read the **tool error message** first, then adjust and retry once.
+
+After your last edit and before you summarize, run the readiness check once (`references/handoff.md`).

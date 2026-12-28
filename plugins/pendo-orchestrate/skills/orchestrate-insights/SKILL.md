@@ -54,11 +54,15 @@ Pick one playbook. If the question spans two, run the first, answer, then offer 
 
 | The question sounds like | Read |
 | --- | --- |
-| "Is this journey healthy?", "Is it set up correctly?", "What's wrong with my journey / graph?", "Does every path send?", "Check it before I activate" | `references/checkup.md` |
+| "Is this journey healthy?", "Is it set up correctly?", "What's wrong with my journey / graph?", "Does every path send?" | `references/checkup.md` |
 | "Why did only 190 of 308 get it?", "Who didn't get the email, and why?", "Why isn't step 2 sending?", "How long until they get the reminder?" | `references/reach.md` |
 | "Did this journey work?", "How did it perform?", "Was it worth it / is it worth keeping?", "Did it move adoption of X?", "Did it cause this, or would they have done it anyway?", "How many succeeded?" | `references/outcome-proof.md`. This holds even when the journey has no goal: find the outcome from its purpose |
 | "What did Orchestrate do for us last quarter?", "Give me the renewal or QBR slide", "List every email we sent in September" | `references/program-report.md` |
 | "Are we over-messaging people?", "How many emails does a person get?" | `references/message-load.md` |
+
+Questions about going live or activating ("check it before I activate", "can I go live", "why won't it activate",
+"is it set up correctly before launch?", "is it ready to launch?") belong to the orchestrate-journeys skill: use
+`checkOrchestrateJourneyReadiness` there, not this checkup.
 
 Always read `references/read-contract.md` and the chosen playbook file before your first read call. The
 methods live there.
@@ -134,7 +138,7 @@ an item silently. These items are what makes the answer trustworthy, so do the r
 
 Report only what tools returned in this conversation. These aren't available, so say "I can't see that in
 Pendo's data" and do not estimate them: why a given person was not sent an email; who journey throttling held back; the
-subscription's throttle switch and cap; conditional split rules; goal attainment by branch or step; journey
+subscription's throttle switch and cap; custom conditional split rules; goal attainment by branch or step; journey
 change history and author; email send time per person. Missing fields in a response are not proof something is unset.
 
 ## Output

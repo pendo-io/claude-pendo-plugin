@@ -1,7 +1,7 @@
 # Journey checkup
 
 Answers "is this journey set up and behaving the way it was meant to?". Use it when the user asks for a health
-check, before activation or for a live journey.
+check of a journey, live or not. Questions about going live belong to the orchestrate-journeys skill.
 
 ## Reads (budget: about 15 calls)
 
@@ -41,8 +41,8 @@ Report each check as **Pass**, **Warning** or **Needs a fix**, with the evidence
 
 ## Always say plainly
 
-- Conditional split rules can't be read; only their labels. Don't infer them from the names, and don't recommend
-  rewiring. Say where people actually went.
+- A split on a saved segment names that segment: say which one. Custom conditional split rules can't be read; only
+  their labels. Don't infer them from the names, and don't recommend rewiring. Say where people actually went.
 - There is no change history and no author. "Who changed it" has no answer in the data.
 - `visitorsCompleted` is not goal attainment.
 

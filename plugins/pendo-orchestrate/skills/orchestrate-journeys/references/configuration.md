@@ -101,4 +101,5 @@ Use `setOrchestrateJourneyName` and `setOrchestrateJourneyDescription` — read 
 you call it.
 
 After configuration, summarize what was set. Do not claim the journey is ready to activate — see
-**Do not infer unobservable state** in `SKILL.md`. Use `references/handoff.md` if the user asks about go-live.
+**Do not infer unobservable state** in `SKILL.md`. Then run the readiness check once, after your last edit and before
+you summarize (`references/handoff.md`).

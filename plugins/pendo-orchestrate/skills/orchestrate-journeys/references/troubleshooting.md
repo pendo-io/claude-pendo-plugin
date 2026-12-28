@@ -15,6 +15,8 @@ expectations.
 - Reading `emailType` from `getOrchestrateJourneySteps` (use `getOrchestrateEmail` or what you set in
   `templateJson` at create).
 - Claiming readiness or email or guide content state — see **Do not infer unobservable state** in `SKILL.md`.
+- Answering "can I go live?" or "why won't my draft activate?" by auditing the journey by hand, without calling
+  `checkOrchestrateJourneyReadiness` (see `references/handoff.md`).
 - Referencing `journeyUrl` from get/list — only create/write responses return it on success.
 - Hardcoding UI-only capabilities instead of checking the tool list.
 - Confusing journey **metrics** with journey **building**.
@@ -40,4 +42,5 @@ API validation errors come from the tool — read the error and schema.
 | Guide content save fails | Validation error from write tool, or `rawHtmls` length does not match the guide's step count | Read tool error + parameter schema; see `references/content-guide.md` |
 | Guide content save returns a capability error | The guide's application is a mobile or extension app | Relay the error; edit the guide in the Orchestrate UI; do not retry |
 | Guide clone rejected | Source is in another application or an unsupported guide type | Relay the `validation_error` reason; do not retry |
+| `checkOrchestrateJourneyReadiness` says it couldn't check something, or fails | A read behind the check failed or timed out | Call it once more; if it still fails, relay what could not be checked. Do not treat the gap as passed and do not fill it with a hand audit |
 | User request you cannot fulfill | No MCP tool for that action | Say you have no MCP tool; user verifies in Orchestrate UI or KB |

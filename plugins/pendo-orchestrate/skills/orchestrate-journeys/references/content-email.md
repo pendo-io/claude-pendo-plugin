@@ -136,3 +136,5 @@ input schema — do not guess parameter names or shape. **`emailId` is the step'
 - On revision, regenerate full HTML for affected emails and re-call the tool — do not ask the user to patch fragments.
 
 On save failure, read the **tool error message** first, then adjust and retry once.
+
+After your last edit and before you summarize, run the readiness check once (`references/handoff.md`).
