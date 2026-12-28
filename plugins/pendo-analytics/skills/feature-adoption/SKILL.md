@@ -162,5 +162,5 @@ Generate a structured feature adoption report:
 - Calculate adoption rate relative to total *active* users, not all visitors — this gives a more honest and useful number.
 - When identifying power users, include their account name so the data is actionable for outreach.
 - If a query returns no results (e.g., zero usage, no segments), note it briefly in the report rather than leaving the section blank. Zero adoption is itself a meaningful finding.
-- Provide actionable recommendations based on the data — not generic advice but specific next steps tied to what the numbers show (e.g., which accounts to target, whether to invest in guides or announcements).
+- Provide actionable recommendations based on the data — not generic advice but specific next steps tied to what the numbers show (e.g., which accounts to target, whether to invest in guides or announcements). If the subscription has Pendo Orchestrate, a journey, a sequence of emails and in-app guides sent to a target segment, may fit where a multi-step follow-up makes sense. If you suggest one, point to `/pendo-orchestrate:orchestrate-journeys`. If Orchestrate isn't available, don't mention journeys.
 - If the user asks about multiple features, generate separate reports for each, with a brief comparison summary at the top.
